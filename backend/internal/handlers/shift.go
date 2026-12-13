@@ -40,6 +40,7 @@ type entry struct {
 	Category  string    `firestore:"category" json:"category"`
 	Amount    int64     `firestore:"amount" json:"amount"`
 	Cash      bool      `firestore:"cash" json:"cash"`
+	Inventory bool      `firestore:"inventory" json:"inventory"`
 	Note      string    `firestore:"note" json:"note"`
 	CreatedBy string    `firestore:"created_by" json:"created_by"`
 	CreatedAt time.Time `firestore:"created_at" json:"created_at"`
@@ -167,6 +168,7 @@ func (h H) AddEntry(c *gin.Context) {
 		Category string `json:"category" binding:"required,max=50"`
 		Amount   int64  `json:"amount" binding:"min=1"`
 		Cash     bool   `json:"cash"`
+		Inventory bool  `json:"inventory"`
 		Note     string `json:"note" binding:"max=200"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -176,7 +178,7 @@ func (h H) AddEntry(c *gin.Context) {
 	u := middleware.User(c)
 	ref := h.FB.Store.Collection(colFinance).NewDoc()
 	_, err := ref.Create(c, entry{ID: ref.ID, CafeID: u.CafeID, Type: in.Type, Category: in.Category,
-		Amount: in.Amount, Cash: in.Cash, Note: in.Note, CreatedBy: u.UID, CreatedAt: time.Now()})
+		Amount: in.Amount, Cash: in.Cash, Inventory: in.Inventory, Note: in.Note, CreatedBy: u.UID, CreatedAt: time.Now()})
 	done(c, err)
 }
 
@@ -195,10 +197,19 @@ func (h H) CashFlow(c *gin.Context) {
 		d := t.In(wib).Format("2006-01-02")
 		return d >= from && d <= to
 	}
-	var sales, income, expense int64
+	costs, cerr := h.costMap(c, cafe)
+	if cerr != nil {
+		fail(c, http.StatusInternalServerError, "gagal memuat harga modal")
+		return
+	}
+	var sales, income, expense, tax, cogs, inventory int64
 	for _, o := range decode[models.Order](orders) {
 		if o.PaymentStatus == "paid" && o.Status != "batal" && o.PaidAt != nil && inRange(*o.PaidAt) {
 			sales += o.Total
+			tax += o.Tax
+			for _, it := range o.Items {
+				cogs += costs[it.MenuID] * int64(it.Qty)
+			}
 		}
 	}
 	entries := []entry{}
@@ -209,11 +220,15 @@ func (h H) CashFlow(c *gin.Context) {
 		entries = append(entries, e)
 		if e.Type == "pengeluaran" {
 			expense += e.Amount
+			if e.Inventory {
+				inventory += e.Amount
+			}
 		} else {
 			income += e.Amount
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].CreatedAt.After(entries[j].CreatedAt) })
 	c.JSON(http.StatusOK, gin.H{"sales": sales, "income": income, "expense": expense,
-		"net": sales + income - expense, "entries": entries})
+		"net": sales + income - expense, "tax": tax, "cogs": cogs,
+		"profit": sales - tax - cogs + income - (expense - inventory), "entries": entries})
 }

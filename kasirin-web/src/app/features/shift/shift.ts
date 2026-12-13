@@ -26,8 +26,9 @@ interface ShiftRow { id: string; user_name: string; opened_at: string; opening_c
       <input #category class="w-full rounded border p-2" placeholder="Kategori, mis. belanja bahan" />
       <input #amount class="w-full rounded border p-2" type="number" min="1" placeholder="Jumlah (Rp)" />
       <label class="flex gap-2"><input #cash type="checkbox" checked /> Tunai dari/ke laci kasir</label>
+      <label class="flex gap-2"><input #stock type="checkbox" /> Belanja bahan/stok (tidak dihitung dua kali di laba rugi)</label>
       <button class="w-full rounded border p-3"
-        (click)="send('finance', { type: type.value, category: category.value, amount: +amount.value, cash: cash.checked }, amount)">Simpan catatan</button>
+        (click)="send('finance', { type: type.value, category: category.value, amount: +amount.value, cash: cash.checked, inventory: stock.checked }, amount)">Simpan catatan</button>
 
       <h2 class="font-bold">Rekap shift</h2>
       @for (s of history(); track s.id) {

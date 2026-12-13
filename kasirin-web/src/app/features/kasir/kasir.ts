@@ -10,7 +10,7 @@ import { AuthService } from '../../core/services/auth.service';
   template: `
     <main class="p-4">
       <p class="text-red-600">{{ error() }}</p>
-      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a>
+      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a>
       <h2 class="text-xl font-bold">Meja</h2>
       <div class="my-3 grid grid-cols-3 gap-3 md:grid-cols-6">
         @for (t of tables(); track t.id) {

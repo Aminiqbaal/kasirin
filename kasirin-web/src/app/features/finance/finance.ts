@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 interface CashFlow {
-  sales: number; income: number; expense: number; net: number;
+  sales: number; income: number; expense: number; net: number; tax: number; cogs: number; profit: number;
   entries: { id: string; type: string; category: string; amount: number; note: string; created_at: string }[];
 }
 
@@ -24,9 +24,17 @@ interface CashFlow {
         <p>Pemasukan lain Rp{{ d.income.toLocaleString('id-ID') }}</p>
         <p>Pengeluaran Rp{{ d.expense.toLocaleString('id-ID') }}</p>
         <p class="text-2xl font-bold">Arus kas bersih Rp{{ d.net.toLocaleString('id-ID') }}</p>
+        <h2 class="font-bold">Laba rugi (perkiraan)</h2>
+        <p>Pajak dipungut Rp{{ d.tax.toLocaleString('id-ID') }} · Harga modal terjual Rp{{ d.cogs.toLocaleString('id-ID') }}</p>
+        <p class="text-2xl font-bold">Laba Rp{{ d.profit.toLocaleString('id-ID') }}</p>
         @for (e of d.entries; track e.id) {
           <p class="border-b py-1">{{ e.created_at.slice(0, 10) }} · {{ e.type }} · {{ e.category }} · Rp{{ e.amount.toLocaleString('id-ID') }} {{ e.note }}</p>
         }
+      }
+      <h2 class="font-bold">Harga modal per menu</h2>
+      @for (m of costs(); track m.id) {
+        <label class="flex items-center justify-between gap-2">{{ m.name }}
+          <input class="w-32 rounded border p-2" type="number" min="0" [value]="m.cost" (change)="saveCost(m.id, +$any($event.target).value)" /></label>
       }
     </main>`,
 })
@@ -36,7 +44,21 @@ export class Finance implements OnInit {
   data = signal<CashFlow | null>(null);
   message = signal('');
 
-  ngOnInit() { this.load(this.today, this.today); }
+  costs = signal<{ id: string; name: string; cost: number }[]>([]);
+
+  ngOnInit() {
+    this.load(this.today, this.today);
+    this.http.get<{ id: string; name: string; cost: number }[]>('/api/owner/costs').subscribe({
+      next: (c) => this.costs.set(c), error: () => this.message.set('Gagal memuat harga modal.'),
+    });
+  }
+
+  saveCost(id: string, cost: number) {
+    this.http.put(`/api/owner/costs/${id}`, { cost }).subscribe({
+      next: () => this.message.set('Tersimpan. Klik Tampilkan untuk menghitung ulang.'),
+      error: () => this.message.set('Gagal menyimpan.'),
+    });
+  }
 
   load(from: string, to: string) {
     this.message.set('Memuat...');

@@ -9,6 +9,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/superadmin/superadmin').then((m) => m.Superadmin) },
   { path: 'owner/dashboard', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/owner/owner').then((m) => m.Owner) },
+  { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
+    loadComponent: () => import('./features/kitchen/kitchen').then((m) => m.Kitchen) },
   { path: 'kasir/shift', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
     loadComponent: () => import('./features/shift/shift').then((m) => m.ShiftPage) },
   { path: 'owner/customers', canActivate: [roleGuard('owner'), activeGuard],
