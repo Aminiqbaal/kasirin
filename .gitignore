@@ -18,3 +18,5 @@ build/
 
 # Go temporary files
 backend/tmp/
+# Local administrative tools
+/backend/cmd/reset-superadmin/
