@@ -25,7 +25,7 @@ func Load() Config {
 		CredentialsFile:    env("GOOGLE_CREDENTIALS_FILE", "./serviceAccountKey.json"),
 		AllowedOrigin:      env("ALLOWED_ORIGIN", "http://localhost:4200"),
 		SuperadminEmail:    env("SUPERADMIN_EMAIL", "aminiqbaal@outlook.com"),
-		SuperadminPassword: env("SUPERADMIN_PASSWORD", "123"),
+		SuperadminPassword: os.Getenv("SUPERADMIN_PASSWORD"),
 	}
 }
 

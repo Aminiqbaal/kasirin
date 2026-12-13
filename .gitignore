@@ -1,5 +1,20 @@
+# Firebase credentials
 serviceAccountKey.json
+**/serviceAccountKey.json
+*.serviceAccount.json
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
+build/
 .angular/
+
+# Go temporary files
+backend/tmp/

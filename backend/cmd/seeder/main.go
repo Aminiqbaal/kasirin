@@ -21,7 +21,16 @@ import (
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
+
 	cfg := config.Load()
+
+	if cfg.SuperadminEmail == "" {
+		log.Fatal("SUPERADMIN_EMAIL wajib diisi")
+	}
+
+	if len(cfg.SuperadminPassword) < 8 {
+		log.Fatal("SUPERADMIN_PASSWORD wajib diisi minimal 8 karakter")
+	}
 
 	fb, err := firebase.New(ctx, cfg)
 	if err != nil {
@@ -59,20 +68,15 @@ func main() {
 		MustChangePassword: true, UpdatedAt: time.Now(),
 	})
 	createOnce(ctx, settings.Doc(models.DocPayment), models.PaymentSettings{
-		Plans: []models.Plan{ // contoh harga, ubah dari dashboard
+		Plans: []models.Plan{
 			{ID: "monthly", Name: "Paket Bulanan", Price: 99000, DurationMonths: 1},
 			{ID: "yearly", Name: "Paket Tahunan", Price: 990000, DurationMonths: 12},
 		},
 	})
 
 	log.Printf("Superadmin siap: %s (uid %s)", cfg.SuperadminEmail, uid)
-	if len(cfg.SuperadminPassword) < 8 {
-		log.Print("PERINGATAN: password superadmin lemah. Ganti sebelum aplikasi online.")
-	}
 }
 
-// ensureAuthUser selalu memasang password acak di Firebase Auth, sehingga login
-// superadmin hanya bisa lewat backend (verifikasi bcrypt lalu Custom Token).
 func ensureAuthUser(ctx context.Context, client *auth.Client, email string) string {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
