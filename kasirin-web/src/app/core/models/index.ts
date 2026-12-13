@@ -78,6 +78,10 @@ export interface MenuItem {
   price: number;
   photo_url: string;
   available: boolean;
+  track_stock?: boolean;
+  stock?: number;
+  min_stock?: number;
+  unit?: string;
 }
 
 export interface OrderItem {

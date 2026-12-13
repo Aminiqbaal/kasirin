@@ -83,6 +83,9 @@ func (h H) CreateOrder(c *gin.Context) {
 			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
 			o.Total += m.Price * int64(it.Qty)
 		}
+		if _, err := h.stockSale(tx, cafe.ID, ref.ID, o.Items, true); err != nil {
+			return err
+		}
 		if err := tx.Create(ref, o); err != nil {
 			return err
 		}
@@ -95,37 +98,51 @@ func (h H) CreateOrder(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{"id": ref.ID})
 }
 
-// OrderAction: confirm (lunas) atau done (selesai).
+// OrderAction: confirm (lunas, stok berkurang) atau done (selesai).
 func (h H) OrderAction(c *gin.Context) {
-	o, ok := h.order(c)
-	if !ok {
-		return
-	}
-	if o.CafeID != middleware.User(c).CafeID {
-		fail(c, http.StatusNotFound, "pesanan tidak ditemukan")
-		return
-	}
-	var changes []firestore.Update
-	var tableStatus string
-	switch a := c.Param("action"); {
-	case a == "confirm" && o.Status == "menunggu_pembayaran":
-		changes = []firestore.Update{{Path: "payment_status", Value: "paid"}, {Path: "status", Value: "diproses"}, {Path: "paid_at", Value: time.Now()}}
-		tableStatus = "terisi"
-	case a == "done" && o.Status == "diproses":
-		changes = []firestore.Update{{Path: "status", Value: "selesai"}}
-		tableStatus = "selesai"
-	default:
-		fail(c, http.StatusConflict, "aksi tidak sesuai status pesanan")
-		return
-	}
-	batch := h.FB.Store.Batch()
-	batch.Update(h.FB.Store.Collection(models.ColOrders).Doc(o.ID), changes)
-	if o.TableNumber != "" { // bawa pulang tidak punya meja
-	batch.Update(h.FB.Store.Collection(models.ColTables).Doc(o.CafeID+"_"+o.TableNumber),
-		[]firestore.Update{{Path: "status", Value: tableStatus}})
-	}
-	if _, err := batch.Commit(c); err != nil {
-		fail(c, http.StatusInternalServerError, "gagal menyimpan")
+	action, cafeID := c.Param("action"), middleware.User(c).CafeID
+	db := h.FB.Store
+	ref := db.Collection(models.ColOrders).Doc(c.Param("id"))
+	err := db.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(ref)
+		if err != nil {
+			return errors.New("pesanan tidak ditemukan")
+		}
+		var o models.Order
+		if err := snap.DataTo(&o); err != nil || o.CafeID != cafeID {
+			return errors.New("pesanan tidak ditemukan")
+		}
+		var changes []firestore.Update
+		var tableStatus string
+		sale := func() error { return nil }
+		switch {
+		case action == "confirm" && o.Status == "menunggu_pembayaran":
+			// Uang sudah diterima, jadi stok boleh minus untuk dikoreksi owner.
+			if sale, err = h.stockSale(tx, cafeID, ref.ID, o.Items, false); err != nil {
+				return err
+			}
+			changes = []firestore.Update{{Path: "payment_status", Value: "paid"}, {Path: "status", Value: "diproses"}, {Path: "paid_at", Value: time.Now()}}
+			tableStatus = "terisi"
+		case action == "done" && o.Status == "diproses":
+			changes = []firestore.Update{{Path: "status", Value: "selesai"}}
+			tableStatus = "selesai"
+		default:
+			return errors.New("aksi tidak sesuai status pesanan")
+		}
+		if err := sale(); err != nil {
+			return err
+		}
+		if err := tx.Update(ref, changes); err != nil {
+			return err
+		}
+		if o.TableNumber == "" {
+			return nil
+		}
+		return tx.Update(db.Collection(models.ColTables).Doc(cafeID+"_"+o.TableNumber),
+			[]firestore.Update{{Path: "status", Value: tableStatus}})
+	})
+	if err != nil {
+		fail(c, http.StatusConflict, err.Error())
 		return
 	}
 	c.Status(http.StatusNoContent)

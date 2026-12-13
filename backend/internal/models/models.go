@@ -124,6 +124,10 @@ type Menu struct {
 	Price     int64  `firestore:"price" json:"price"`
 	PhotoURL  string `firestore:"photo_url" json:"photo_url"`
 	Available bool   `firestore:"available" json:"available"`
+	TrackStock bool   `firestore:"track_stock" json:"track_stock"`
+	Stock      int    `firestore:"stock" json:"stock"`
+	MinStock   int    `firestore:"min_stock" json:"min_stock"`
+	Unit       string `firestore:"unit" json:"unit"`
 }
 
 type OrderItem struct {

@@ -74,6 +74,15 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			order.PaymentStatus, order.Status, order.PaidAt = "paid", "diproses", &now
 			tableStatus = "terisi"
 		}
+		sale, err := h.stockSale(tx, cafeID, ref.ID, order.Items, true)
+		if err != nil {
+			return err
+		}
+		if order.PaymentStatus == "paid" {
+			if err := sale(); err != nil {
+				return err
+			}
+		}
 		if err := tx.Create(ref, order); err != nil {
 			return err
 		}

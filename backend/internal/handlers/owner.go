@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"net/http"
 
 	"cloud.google.com/go/firestore"
@@ -63,7 +64,20 @@ func (h H) SaveMenu(c *gin.Context) {
 		}
 	}
 	m.ID, m.CafeID = ref.ID, middleware.User(c).CafeID
-	_, err := ref.Set(c, m)
+	err := h.FB.Store.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
+		var old models.Menu
+		if c.Param("id") != "" {
+			snap, err := tx.Get(ref)
+			if err != nil {
+				return err
+			}
+			if err := snap.DataTo(&old); err != nil {
+				return err
+			}
+		}
+		m.TrackStock, m.Stock, m.MinStock, m.Unit = old.TrackStock, old.Stock, old.MinStock, old.Unit
+		return tx.Set(ref, m)
+	})
 	done(c, err)
 }
 
