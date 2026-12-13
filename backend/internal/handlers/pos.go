@@ -39,7 +39,7 @@ func (h H) PublicMenu(c *gin.Context) {
 			menus = append(menus, m)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"name": cafe.Name, "logo_url": cafe.LogoURL, "menus": menus})
+	c.JSON(http.StatusOK, gin.H{"name": cafe.Name, "logo_url": cafe.LogoURL, "tax_percent": cafe.TaxPercent, "service_percent": cafe.ServicePercent, "menus": menus})
 }
 
 // CreateOrder: harga dan total dihitung server dari database.
@@ -83,6 +83,7 @@ func (h H) CreateOrder(c *gin.Context) {
 			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
 			o.Total += m.Price * int64(it.Qty)
 		}
+		applyCharges(&o, cafe)
 		if _, err := h.stockSale(tx, cafe.ID, ref.ID, o.Items, true); err != nil {
 			return err
 		}

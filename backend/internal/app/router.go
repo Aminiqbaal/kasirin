@@ -101,6 +101,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	pos.POST("/finance", h.AddEntry)
 	pos.GET("/customers/:phone", h.FindCustomer)
 	pos.POST("/customers", h.CreateCustomer)
+	pos.POST("/move", h.MoveTable)
 	pos.POST("/orders", h.CreateWalkIn)
 	pos.GET("/orders/:id/receipt", h.Receipt)
 	pos.POST("/orders/:id/:action", h.OrderAction)

@@ -1,9 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { Firestore, Unsubscribe, collection, onSnapshot, query, where } from '@angular/fire/firestore';
+import { Firestore, Unsubscribe, collection, doc, getDoc, onSnapshot, query, where } from '@angular/fire/firestore';
 import { RouterLink } from '@angular/router';
 import { toDataURL } from 'qrcode';
-import { CafeTable, MenuItem, Order, PaymentMethod } from '../../core/models';
+import { Cafe, CafeTable, MenuItem, Order, PaymentMethod } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
 const num = (e: Event) => Math.max(0, Math.floor(Number((e.target as HTMLInputElement).value) || 0));
@@ -15,7 +15,7 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
     <main class="mx-auto grid max-w-5xl gap-4 p-4 md:grid-cols-2">
       <section>
         <a class="underline" routerLink="/kasir/dashboard">← Meja dan pesanan</a>
-        <input class="my-2 w-full rounded border p-2" placeholder="Cari menu" (input)="search.set(val($event))" />
+        <input class="my-2 w-full rounded border p-2" placeholder="Cari nama, atau scan barcode" (input)="search.set(val($event))" (keydown.enter)="scan($event)" />
         <select class="mb-2 w-full rounded border p-2" (change)="category.set(val($event))">
           <option value="">Semua kategori</option>
           @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
@@ -87,16 +87,24 @@ export class Pos implements OnInit, OnDestroy {
 
   categories = computed(() => [...new Set(this.menus().map((m) => m.category).filter(Boolean))]);
   shown = computed(() => this.menus().filter((m) =>
-    m.name.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
+    `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  total = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100));
+  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100));
+  rates = signal({ service: 0, tax: 0 });
+  total = computed(() => {
+    const service = Math.floor((this.base() * this.rates().service) / 100);
+    return this.base() + service + Math.floor(((this.base() + service) * this.rates().tax) / 100);
+  });
   phone_ = signal('');
   redeem = signal(0);
   member = signal<{ name: string; points: number } | null>(null);
   ready = computed(() => this.total() > 0 && !this.busy());
 
   async ngOnInit() {
-    const mine = where('cafe_id', '==', (await this.auth.claims())!.cafe_id);
+    const cafeId = (await this.auth.claims())!.cafe_id;
+    const mine = where('cafe_id', '==', cafeId);
+    const cafe = (await getDoc(doc(this.db, 'cafes', cafeId))).data() as Cafe;
+    this.rates.set({ service: cafe.service_percent ?? 0, tax: cafe.tax_percent ?? 0 });
     const locked = () => this.message.set('Data tidak bisa dibaca. Periksa status langganan.');
     this.stops = [
       onSnapshot(query(collection(this.db, 'menus'), mine), (s) => this.menus.set(s.docs.map((d) => d.data() as MenuItem)), locked),
@@ -106,6 +114,15 @@ export class Pos implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() { this.stops.forEach((s) => s()); }
+
+  scan(e: Event) {
+    const code = val(e).trim().toLowerCase();
+    const found = this.menus().find((m) => m.available && !!code && m.sku?.toLowerCase() === code);
+    if (!found) return;
+    this.add(found.id, 1);
+    (e.target as HTMLInputElement).value = '';
+    this.search.set('');
+  }
 
   add(id: string, n: number) {
     this.qr.set('');

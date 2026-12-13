@@ -108,6 +108,12 @@ func Receipt(ctx context.Context, cafe models.Cafe, o models.Order, width float6
 		if o.Discount > 0 {
 			text("Diskon -"+rupiah(o.Discount), "", "R")
 		}
+		if o.Service > 0 {
+			text("Layanan "+rupiah(o.Service), "", "R")
+		}
+		if o.Tax > 0 {
+			text("Pajak "+rupiah(o.Tax), "", "R")
+		}
 		text("TOTAL "+rupiah(o.Total), "B", "R")
 		status := "BELUM LUNAS"
 		if o.PaymentStatus == "paid" {

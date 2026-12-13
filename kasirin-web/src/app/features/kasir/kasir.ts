@@ -26,7 +26,11 @@ import { AuthService } from '../../core/services/auth.service';
         <article class="my-2 rounded border p-3">
           <p class="font-bold">{{ o.table_number ? 'Meja ' + o.table_number : 'Bawa pulang' }} · Rp{{ o.total.toLocaleString('id-ID') }} · {{ o.payment_method }}</p>
           @for (i of o.items; track $index) { <p>{{ i.qty }}x {{ i.name }} {{ i.note }}</p> }
-          <div class="mt-2 flex gap-4">
+          <div class="mt-2 flex flex-wrap gap-4">
+            <select class="rounded border p-2" aria-label="Pindah meja" (change)="move(o.id, $any($event.target))">
+              <option value="">Pindah meja…</option>
+              @for (t of tables(); track t.id) { @if (t.status === 'kosong') { <option [value]="t.number">Meja {{ t.number }}</option> } }
+            </select>
             @if (o.status === 'menunggu_pembayaran') {
               <button class="rounded bg-emerald-700 px-3 py-2 text-white" (click)="post('orders/' + o.id + '/confirm')">Konfirmasi lunas</button>
             } @else {
@@ -69,6 +73,14 @@ export class Kasir implements OnInit, OnDestroy {
   post(path: string) {
     this.error.set('');
     this.http.post(`/api/pos/${path}`, {}).subscribe({ error: this.onError });
+  }
+
+  move(order_id: string, select: HTMLSelectElement) {
+    const table = select.value;
+    select.value = '';
+    if (!table) return;
+    this.error.set('');
+    this.http.post('/api/pos/move', { order_id, table }).subscribe({ error: this.onError });
   }
 
   receipt(id: string) {

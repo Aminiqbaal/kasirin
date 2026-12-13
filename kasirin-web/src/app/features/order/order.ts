@@ -32,7 +32,8 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
             }
           </div>
         }
-        <p class="my-4 font-bold">Total: Rp{{ total().toLocaleString('id-ID') }}</p>
+        <p class="my-4 font-bold">Subtotal: Rp{{ total().toLocaleString('id-ID') }}</p>
+        @if (charges()) { <p class="mb-3 text-sm">{{ charges() }}</p> }
         <button class="mb-2 w-full rounded bg-emerald-700 p-3 text-white" [disabled]="!total() || busy()" (click)="checkout('qris')">Bayar dengan QRIS</button>
         <button class="w-full rounded border p-3" [disabled]="!total() || busy()" (click)="checkout('tunai')">Bayar di kasir</button>
       }
@@ -45,6 +46,7 @@ export class OrderPage implements OnInit, OnDestroy {
   private db = inject(Firestore);
   private stop?: Unsubscribe;
   name = signal('');
+  charges = signal('');
   menus = signal<MenuItem[]>([]);
   qty = signal<Record<string, number>>({});
   notes: Record<string, string> = {};
@@ -57,8 +59,8 @@ export class OrderPage implements OnInit, OnDestroy {
   private onError = (e: HttpErrorResponse) => { this.busy.set(false); this.error.set(e.error?.error ?? 'Gagal terhubung'); };
 
   ngOnInit() {
-    this.http.get<{ name: string; menus: MenuItem[] }>(`/api/public/cafes/${this.cafe()}`).subscribe({
-      next: (r) => { this.name.set(r.name); this.menus.set(r.menus); }, error: this.onError,
+    this.http.get<{ name: string; menus: MenuItem[]; service_percent: number; tax_percent: number }>(`/api/public/cafes/${this.cafe()}`).subscribe({
+      next: (r) => { this.name.set(r.name); if (r.service_percent || r.tax_percent) this.charges.set(`Belum termasuk layanan ${r.service_percent}% dan pajak ${r.tax_percent}%.`); this.menus.set(r.menus); }, error: this.onError,
     });
   }
 

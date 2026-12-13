@@ -69,6 +69,8 @@ type Cafe struct {
 	Address             string      `firestore:"address" json:"address"`
 	LogoURL             string      `firestore:"logo_url" json:"logo_url"`
 	ReceiptFooter       string      `firestore:"receipt_footer" json:"receipt_footer"`
+	TaxPercent          int64       `firestore:"tax_percent" json:"tax_percent"`
+	ServicePercent      int64       `firestore:"service_percent" json:"service_percent"`
 	Bank                BankAccount `firestore:"bank" json:"bank"`
 	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
 	Status              CafeStatus  `firestore:"status" json:"status"`
@@ -128,6 +130,7 @@ type Menu struct {
 	Stock      int    `firestore:"stock" json:"stock"`
 	MinStock   int    `firestore:"min_stock" json:"min_stock"`
 	Unit       string `firestore:"unit" json:"unit"`
+	SKU        string `firestore:"sku" json:"sku"`
 }
 
 type OrderItem struct {
@@ -149,6 +152,8 @@ type Order struct {
 	CashReceived  int64       `firestore:"cash_received" json:"cash_received"`
 	PaidBy        string      `firestore:"paid_by" json:"paid_by"`
 	CustomerPhone string      `firestore:"customer_phone" json:"customer_phone"`
+	Service       int64       `firestore:"service" json:"service"`
+	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit
 	PaymentStatus string      `firestore:"payment_status" json:"payment_status"` // unpaid | paid
 	Status        string      `firestore:"status" json:"status"`                 // menunggu_pembayaran | diproses | selesai | batal

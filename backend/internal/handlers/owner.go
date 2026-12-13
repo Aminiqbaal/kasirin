@@ -27,6 +27,8 @@ func (h H) UpdateProfile(c *gin.Context) {
 		Name    string             `json:"name" binding:"required,max=60"`
 		Address string             `json:"address" binding:"max=200"`
 		Footer  string             `json:"receipt_footer" binding:"max=200"`
+		Tax     int64              `json:"tax_percent" binding:"min=0,max=100"`
+		Service int64              `json:"service_percent" binding:"min=0,max=100"`
 		Bank    models.BankAccount `json:"bank"`
 		QRIS    string             `json:"qris_payload" binding:"max=1000"`
 	}
@@ -44,6 +46,7 @@ func (h H) UpdateProfile(c *gin.Context) {
 		{Path: "name", Value: in.Name}, {Path: "address", Value: in.Address},
 		{Path: "receipt_footer", Value: in.Footer}, {Path: "bank", Value: in.Bank},
 		{Path: "qris_payload", Value: in.QRIS},
+		{Path: "tax_percent", Value: in.Tax}, {Path: "service_percent", Value: in.Service},
 	})
 	done(c, err)
 }

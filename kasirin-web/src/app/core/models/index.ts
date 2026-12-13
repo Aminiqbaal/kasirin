@@ -42,6 +42,8 @@ export interface Cafe {
   address: string;
   logo_url: string;
   receipt_footer: string;
+  tax_percent?: number;
+  service_percent?: number;
   bank: BankAccount;
   qris_payload: string;
   status: CafeStatus;
@@ -82,6 +84,7 @@ export interface MenuItem {
   stock?: number;
   min_stock?: number;
   unit?: string;
+  sku?: string;
 }
 
 export interface OrderItem {

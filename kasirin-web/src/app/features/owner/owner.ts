@@ -23,6 +23,8 @@ import { AuthService } from '../../core/services/auth.service';
         <input formControlName="name" placeholder="Nama kafe" />
         <input formControlName="address" placeholder="Alamat" />
         <input formControlName="receipt_footer" placeholder="Footer struk" />
+        <label>Pajak (%)<input type="number" min="0" max="100" formControlName="tax_percent" /></label>
+        <label>Biaya layanan (%)<input type="number" min="0" max="100" formControlName="service_percent" /></label>
         <div formGroupName="bank" class="space-y-2">
           <input formControlName="bank_name" placeholder="Nama bank" />
           <input formControlName="account_number" placeholder="Nomor rekening" />
@@ -37,12 +39,14 @@ import { AuthService } from '../../core/services/auth.service';
         <form [formGroup]="menu" (ngSubmit)="addMenu()" class="flex flex-wrap gap-2">
           <input formControlName="name" placeholder="Nama menu" />
           <input formControlName="category" placeholder="Kategori" />
+          <input formControlName="sku" placeholder="Kode/barcode" />
           <input type="number" formControlName="price" placeholder="Harga" />
           <button [disabled]="menu.invalid">Tambah menu</button>
         </form>
         @for (m of menus(); track m.id) {
           <p class="flex flex-wrap items-center gap-2 border-b py-2">
             <span class="grow">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</span>
+            <input class="!w-32" [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
             <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
             <button (click)="send('delete', 'menus/' + m.id)">Hapus</button>
           </p>
@@ -98,10 +102,10 @@ export class Owner implements OnInit, OnDestroy {
   qr = signal<Record<string, string>>({});
 
   profile = this.fb.group({
-    name: ['', Validators.required], address: [''], receipt_footer: [''], qris_payload: [''],
+    name: ['', Validators.required], address: [''], receipt_footer: [''], qris_payload: [''], tax_percent: [0], service_percent: [0],
     bank: this.fb.group({ bank_name: [''], account_number: [''], account_name: [''] }),
   });
-  menu = this.fb.group({ name: ['', Validators.required], category: [''], price: [0, Validators.min(1)] });
+  menu = this.fb.group({ name: ['', Validators.required], category: [''], sku: [''], price: [0, Validators.min(1)] });
   kasir = this.fb.group({
     name: ['', Validators.required], email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
@@ -149,6 +153,8 @@ export class Owner implements OnInit, OnDestroy {
   addMenu() {
     this.send('post', 'menus', { ...this.menu.getRawValue(), available: true }, () => this.menu.reset());
   }
+
+  setSku(m: MenuItem, sku: string) { this.send('put', `menus/${m.id}`, { ...m, sku: sku.trim() }); }
 
   toggle(m: MenuItem) { this.send('put', `menus/${m.id}`, { ...m, available: !m.available }); }
 

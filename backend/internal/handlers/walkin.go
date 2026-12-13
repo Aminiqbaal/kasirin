@@ -77,6 +77,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		}
 		order.Discount = discount
 		order.Total -= discount
+		applyCharges(&order, c.MustGet("cafe").(models.Cafe))
 		tableStatus := "menunggu_pembayaran"
 		if in.Method != "qris" {
 			if in.Method == "tunai" {
