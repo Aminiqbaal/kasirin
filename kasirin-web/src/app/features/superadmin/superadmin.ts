@@ -1,12 +1,14 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Cafe } from '../../core/models';
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   template: `
     <main class="mx-auto max-w-md space-y-8 p-4">
+      <a class="underline" routerLink="/superadmin/billing">Kelola langganan dan daftar kafe →</a>
       <p class="font-semibold">{{ message() }}</p>
       <form [formGroup]="pass" (ngSubmit)="changePassword()" class="flex flex-col gap-2">
         <h2 class="text-xl font-bold">Ganti password</h2>

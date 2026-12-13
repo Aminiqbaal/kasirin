@@ -61,6 +61,15 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	admin.POST("/password", h.ChangeSuperadminPassword)
 	admin.POST("/owners", mw.PasswordChanged(fb), h.CreateOwner)
 
+	admin.GET("/overview", mw.PasswordChanged(fb), h.Overview)
+	admin.PUT("/payment-settings", mw.PasswordChanged(fb), h.SavePaymentSettings)
+	admin.POST("/subscriptions/:id/:decision", mw.PasswordChanged(fb), h.DecideSubscription)
+	admin.PUT("/cafes/:cafe/status", mw.PasswordChanged(fb), h.SetCafeStatus)
+
+	billing := private.Group("/billing", mw.Roles(models.RoleOwner))
+	billing.GET("", h.Billing)
+	billing.POST("", h.RequestRenewal)
+
 	owner := private.Group(
 		"/owner",
 		mw.Roles(models.RoleOwner),

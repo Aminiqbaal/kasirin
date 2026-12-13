@@ -15,7 +15,7 @@ import { AuthService } from '../../core/services/auth.service';
   template: `
     <main class="mx-auto max-w-2xl space-y-8 p-4">
       <header class="flex justify-between"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
-        <nav class="flex gap-3 underline"><a routerLink="/owner/reports">Laporan</a><a routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
+        <nav class="flex gap-3 underline"><a routerLink="/owner/subscription">Langganan</a><a routerLink="/owner/reports">Laporan</a><a routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
       <p class="sticky top-0 bg-amber-100" role="status">{{ message() }}</p>
 
       <form [formGroup]="profile" (ngSubmit)="saveProfile()" class="space-y-2">
