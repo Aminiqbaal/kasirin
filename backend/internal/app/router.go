@@ -79,6 +79,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.POST("/menus", h.SaveMenu)
 	owner.PUT("/menus/:id", h.SaveMenu)
 	owner.DELETE("/menus/:id", h.DeleteMenu)
+	owner.GET("/finance", h.CashFlow)
 	owner.GET("/stock", h.StockHistory)
 	owner.POST("/stock/:id", h.AdjustStock)
 	owner.POST("/tables", h.CreateTable)
@@ -92,6 +93,10 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 		mw.Roles(models.RoleOwner, models.RoleKasir),
 		mw.SubscriptionGuard(fb),
 	)
+	pos.GET("/shift", h.Shifts)
+	pos.POST("/shift/open", h.OpenShift)
+	pos.POST("/shift/close", h.CloseShift)
+	pos.POST("/finance", h.AddEntry)
 	pos.POST("/orders", h.CreateWalkIn)
 	pos.GET("/orders/:id/receipt", h.Receipt)
 	pos.POST("/orders/:id/:action", h.OrderAction)

@@ -147,6 +147,7 @@ type Order struct {
 	Total         int64       `firestore:"total" json:"total"`
 	Discount      int64       `firestore:"discount" json:"discount"`
 	CashReceived  int64       `firestore:"cash_received" json:"cash_received"`
+	PaidBy        string      `firestore:"paid_by" json:"paid_by"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit
 	PaymentStatus string      `firestore:"payment_status" json:"payment_status"` // unpaid | paid
 	Status        string      `firestore:"status" json:"status"`                 // menunggu_pembayaran | diproses | selesai | batal

@@ -72,6 +72,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				order.CashReceived = in.Cash
 			}
 			order.PaymentStatus, order.Status, order.PaidAt = "paid", "diproses", &now
+			order.PaidBy = middleware.User(c).UID
 			tableStatus = "terisi"
 		}
 		sale, err := h.stockSale(tx, cafeID, ref.ID, order.Items, true)
