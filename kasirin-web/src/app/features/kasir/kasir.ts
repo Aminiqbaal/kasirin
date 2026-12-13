@@ -1,13 +1,16 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Firestore, Unsubscribe, collection, onSnapshot, query, where } from '@angular/fire/firestore';
 import { CafeTable, Order, TableStatus } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
+  imports: [RouterLink],
   template: `
     <main class="p-4">
       <p class="text-red-600">{{ error() }}</p>
+      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a>
       <h2 class="text-xl font-bold">Meja</h2>
       <div class="my-3 grid grid-cols-3 gap-3 md:grid-cols-6">
         @for (t of tables(); track t.id) {
@@ -21,7 +24,7 @@ import { AuthService } from '../../core/services/auth.service';
       <h2 class="text-xl font-bold">Pesanan aktif</h2>
       @for (o of orders(); track o.id) {
         <article class="my-2 rounded border p-3">
-          <p class="font-bold">Meja {{ o.table_number }} · Rp{{ o.total.toLocaleString('id-ID') }} · {{ o.payment_method }}</p>
+          <p class="font-bold">{{ o.table_number ? 'Meja ' + o.table_number : 'Bawa pulang' }} · Rp{{ o.total.toLocaleString('id-ID') }} · {{ o.payment_method }}</p>
           @for (i of o.items; track $index) { <p>{{ i.qty }}x {{ i.name }} {{ i.note }}</p> }
           <div class="mt-2 flex gap-4">
             @if (o.status === 'menunggu_pembayaran') {

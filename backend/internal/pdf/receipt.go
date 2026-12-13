@@ -105,12 +105,18 @@ func Receipt(ctx context.Context, cafe models.Cafe, o models.Order, width float6
 			text(strconv.Itoa(it.Qty)+" x "+rupiah(it.Price)+" = "+rupiah(it.Price*int64(it.Qty)), "", "R")
 		}
 		line()
+		if o.Discount > 0 {
+			text("Diskon -"+rupiah(o.Discount), "", "R")
+		}
 		text("TOTAL "+rupiah(o.Total), "B", "R")
 		status := "BELUM LUNAS"
 		if o.PaymentStatus == "paid" {
 			status = "LUNAS"
 		}
 		text("Bayar: "+strings.ToUpper(o.PaymentMethod)+" ("+status+")", "", "L")
+		if o.CashReceived > 0 {
+			text("Tunai "+rupiah(o.CashReceived)+"  Kembali "+rupiah(o.CashReceived-o.Total), "", "L")
+		}
 		line()
 		text(cafe.ReceiptFooter, "", "C")
 		return p, p.GetY()

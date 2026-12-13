@@ -81,6 +81,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 		mw.Roles(models.RoleOwner, models.RoleKasir),
 		mw.SubscriptionGuard(fb),
 	)
+	pos.POST("/orders", h.CreateWalkIn)
 	pos.GET("/orders/:id/receipt", h.Receipt)
 	pos.POST("/orders/:id/:action", h.OrderAction)
 	pos.POST("/tables/:number/reset", h.ResetTable)

@@ -1,0 +1,129 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Firestore, Unsubscribe, collection, onSnapshot, query, where } from '@angular/fire/firestore';
+import { RouterLink } from '@angular/router';
+import { toDataURL } from 'qrcode';
+import { CafeTable, MenuItem, Order, PaymentMethod } from '../../core/models';
+import { AuthService } from '../../core/services/auth.service';
+
+const num = (e: Event) => Math.max(0, Math.floor(Number((e.target as HTMLInputElement).value) || 0));
+const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
+
+@Component({
+  imports: [RouterLink],
+  template: `
+    <main class="mx-auto grid max-w-5xl gap-4 p-4 md:grid-cols-2">
+      <section>
+        <a class="underline" routerLink="/kasir/dashboard">← Meja dan pesanan</a>
+        <input class="my-2 w-full rounded border p-2" placeholder="Cari menu" (input)="search.set(val($event))" />
+        <select class="mb-2 w-full rounded border p-2" (change)="category.set(val($event))">
+          <option value="">Semua kategori</option>
+          @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+        <div class="grid grid-cols-2 gap-2">
+          @for (m of shown(); track m.id) {
+            <button class="rounded border p-3 text-left disabled:opacity-40" [disabled]="!m.available" (click)="add(m.id, 1)">
+              {{ m.name }}<br />Rp{{ m.price.toLocaleString('id-ID') }}
+            </button>
+          }
+        </div>
+      </section>
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">Keranjang</h2>
+        @for (l of cart(); track l.menu.id) {
+          <div class="flex items-center gap-2 border-b py-2">
+            <span class="grow">{{ l.menu.name }}</span>
+            <button class="size-9 rounded border" (click)="add(l.menu.id, -1)">−</button>{{ l.qty }}
+            <button class="size-9 rounded border" (click)="add(l.menu.id, 1)">+</button>
+          </div>
+        } @empty { <p>Pilih menu untuk memulai.</p> }
+        <select class="w-full rounded border p-2" #tbl (change)="table.set(val($event))">
+          <option value="">Bawa pulang / tanpa meja</option>
+          @for (t of tables(); track t.id) { <option [value]="t.number" [selected]="t.number === table()">Meja {{ t.number }}</option> }
+        </select>
+        <input class="w-full rounded border p-2" type="number" min="0" placeholder="Diskon (Rp)" [value]="discount() || ''" (input)="discount.set(num($event))" />
+        <p class="text-2xl font-bold">Total Rp{{ total().toLocaleString('id-ID') }}</p>
+        <input class="w-full rounded border p-2" type="number" min="0" placeholder="Uang tunai diterima" [value]="cash() || ''" (input)="cash.set(num($event))" />
+        @if (cash() >= total() && total() > 0) { <p>Kembalian Rp{{ (cash() - total()).toLocaleString('id-ID') }}</p> }
+        <div class="flex gap-2">
+          <button class="grow rounded bg-emerald-700 p-3 text-white disabled:opacity-40" [disabled]="!ready() || cash() < total()" (click)="pay('tunai')">Tunai</button>
+          <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready()" (click)="pay('debit')">Debit</button>
+          <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready()" (click)="pay('qris')">QRIS</button>
+        </div>
+        <p role="status">{{ message() }}</p>
+        @if (qr()) { <img [src]="qr()" alt="QRIS pembayaran" class="w-full max-w-xs" /><p>Cek uang masuk, lalu konfirmasi lunas di halaman pesanan.</p> }
+      </section>
+    </main>`,
+})
+export class Pos implements OnInit, OnDestroy {
+  private db = inject(Firestore);
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private stops: Unsubscribe[] = [];
+  num = num;
+  val = val;
+  menus = signal<MenuItem[]>([]);
+  tables = signal<CafeTable[]>([]);
+  qty = signal<Record<string, number>>({});
+  search = signal('');
+  category = signal('');
+  table = signal('');
+  discount = signal(0);
+  cash = signal(0);
+  busy = signal(false);
+  message = signal('');
+  qr = signal('');
+
+  categories = computed(() => [...new Set(this.menus().map((m) => m.category).filter(Boolean))]);
+  shown = computed(() => this.menus().filter((m) =>
+    m.name.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
+  cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
+  total = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount()));
+  ready = computed(() => this.total() > 0 && !this.busy());
+
+  async ngOnInit() {
+    const mine = where('cafe_id', '==', (await this.auth.claims())!.cafe_id);
+    const locked = () => this.message.set('Data tidak bisa dibaca. Periksa status langganan.');
+    this.stops = [
+      onSnapshot(query(collection(this.db, 'menus'), mine), (s) => this.menus.set(s.docs.map((d) => d.data() as MenuItem)), locked),
+      onSnapshot(query(collection(this.db, 'tables'), mine), (s) =>
+        this.tables.set(s.docs.map((d) => d.data() as CafeTable).sort((a, b) => a.number.localeCompare(b.number))), locked),
+    ];
+  }
+
+  ngOnDestroy() { this.stops.forEach((s) => s()); }
+
+  add(id: string, n: number) {
+    this.qr.set('');
+    this.qty.update((q) => ({ ...q, [id]: Math.min(100, Math.max(0, (q[id] ?? 0) + n)) }));
+  }
+
+  pay(payment_method: PaymentMethod) {
+    this.busy.set(true);
+    this.message.set('Menyimpan...');
+    this.qr.set('');
+    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty }));
+    const body = { items, payment_method, table: this.table(), discount: this.discount(),
+      cash_received: payment_method === 'tunai' ? this.cash() : 0 };
+    this.http.post<Order>('/api/pos/orders', body).subscribe({
+      next: (o) => {
+        const change = payment_method === 'tunai' ? ` Kembalian Rp${(body.cash_received - o.total).toLocaleString('id-ID')}.` : '';
+        this.message.set('Pesanan tersimpan.' + change);
+        this.qty.set({});
+        this.discount.set(0);
+        this.cash.set(0);
+        this.table.set('');
+        this.busy.set(false);
+        if (payment_method === 'qris') this.showQr(o.id);
+      },
+      error: (e: HttpErrorResponse) => { this.busy.set(false); this.message.set(e.error?.error ?? 'Gagal. Coba lagi.'); },
+    });
+  }
+
+  private showQr(id: string) {
+    this.http.get<{ payload: string }>(`/api/public/orders/${id}/qris`).subscribe({
+      next: async (r) => this.qr.set(await toDataURL(r.payload, { width: 320 })),
+      error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'QRIS gagal dibuat.'),
+    });
+  }
+}

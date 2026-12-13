@@ -120,8 +120,10 @@ func (h H) OrderAction(c *gin.Context) {
 	}
 	batch := h.FB.Store.Batch()
 	batch.Update(h.FB.Store.Collection(models.ColOrders).Doc(o.ID), changes)
+	if o.TableNumber != "" { // bawa pulang tidak punya meja
 	batch.Update(h.FB.Store.Collection(models.ColTables).Doc(o.CafeID+"_"+o.TableNumber),
 		[]firestore.Update{{Path: "status", Value: tableStatus}})
+	}
 	if _, err := batch.Commit(c); err != nil {
 		fail(c, http.StatusInternalServerError, "gagal menyimpan")
 		return
