@@ -1,0 +1,156 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Firestore, Unsubscribe, collection, doc, onSnapshot, query, where } from '@angular/fire/firestore';
+import { RouterLink } from '@angular/router';
+import { toDataURL } from 'qrcode';
+import { AppUser, Cafe, CafeTable, MenuItem } from '../../core/models';
+import { AuthService } from '../../core/services/auth.service';
+
+@Component({
+  imports: [ReactiveFormsModule, RouterLink],
+  styles: `input, textarea { border: 1px solid #94a3b8; border-radius: .375rem; padding: .5rem; width: 100%; }
+    button { border: 1px solid #047857; border-radius: .375rem; padding: .4rem .8rem; }
+    button:disabled { opacity: .4; }`,
+  template: `
+    <main class="mx-auto max-w-2xl space-y-8 p-4">
+      <header class="flex justify-between"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
+        <a class="underline" routerLink="/kasir/dashboard">Buka kasir</a></header>
+      <p class="sticky top-0 bg-amber-100" role="status">{{ message() }}</p>
+
+      <form [formGroup]="profile" (ngSubmit)="saveProfile()" class="space-y-2">
+        <h2 class="text-xl font-bold">Profil dan pembayaran</h2>
+        <input formControlName="name" placeholder="Nama kafe" />
+        <input formControlName="address" placeholder="Alamat" />
+        <input formControlName="receipt_footer" placeholder="Footer struk" />
+        <div formGroupName="bank" class="space-y-2">
+          <input formControlName="bank_name" placeholder="Nama bank" />
+          <input formControlName="account_number" placeholder="Nomor rekening" />
+          <input formControlName="account_name" placeholder="Atas nama" />
+        </div>
+        <textarea formControlName="qris_payload" placeholder="Payload QRIS statis (diawali 000201)"></textarea>
+        <button [disabled]="profile.invalid">Simpan profil</button>
+      </form>
+
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">Menu</h2>
+        <form [formGroup]="menu" (ngSubmit)="addMenu()" class="flex flex-wrap gap-2">
+          <input formControlName="name" placeholder="Nama menu" />
+          <input formControlName="category" placeholder="Kategori" />
+          <input type="number" formControlName="price" placeholder="Harga" />
+          <button [disabled]="menu.invalid">Tambah menu</button>
+        </form>
+        @for (m of menus(); track m.id) {
+          <p class="flex flex-wrap items-center gap-2 border-b py-2">
+            <span class="grow">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</span>
+            <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
+            <button (click)="send('delete', 'menus/' + m.id)">Hapus</button>
+          </p>
+        }
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">Meja dan QR</h2>
+        <div class="flex gap-2">
+          <input #no placeholder="Nomor meja, mis. 05" />
+          <button (click)="send('post', 'tables', { number: no.value }); no.value = ''">Tambah</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+          @for (t of tables(); track t.id) {
+            <div class="rounded border p-2 text-center">
+              <p class="font-bold">Meja {{ t.number }}</p>
+              <img [src]="qr()[t.number]" [alt]="'QR meja ' + t.number" />
+              <a class="underline" [href]="qr()[t.number]" [download]="'meja-' + t.number + '.png'">Unduh</a>
+              <button (click)="send('delete', 'tables/' + t.number)">Hapus</button>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="space-y-2">
+        <h2 class="text-xl font-bold">Kasir</h2>
+        <form [formGroup]="kasir" (ngSubmit)="addKasir()" class="space-y-2">
+          <input formControlName="name" placeholder="Nama kasir" />
+          <input type="email" formControlName="email" placeholder="Email" autocomplete="off" />
+          <input type="password" formControlName="password" placeholder="Password (min. 6)" autocomplete="new-password" />
+          <button [disabled]="kasir.invalid">Tambah kasir</button>
+        </form>
+        @for (k of staff(); track k.uid) {
+          <p class="flex flex-wrap items-center gap-2 border-b py-2">
+            <span class="grow">{{ k.name }} · {{ k.email }}</span>
+            <button (click)="send('put', 'kasir/' + k.uid, { name: k.name, active: !k.active })">{{ k.active ? 'Aktif' : 'Nonaktif' }}</button>
+            <button (click)="send('delete', 'kasir/' + k.uid)">Hapus</button>
+          </p>
+        }
+      </section>
+    </main>`,
+})
+export class Owner implements OnInit, OnDestroy {
+  private db = inject(Firestore);
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private fb = inject(FormBuilder).nonNullable;
+  private stops: Unsubscribe[] = [];
+  message = signal('');
+  menus = signal<MenuItem[]>([]);
+  tables = signal<CafeTable[]>([]);
+  staff = signal<AppUser[]>([]);
+  qr = signal<Record<string, string>>({});
+
+  profile = this.fb.group({
+    name: ['', Validators.required], address: [''], receipt_footer: [''], qris_payload: [''],
+    bank: this.fb.group({ bank_name: [''], account_number: [''], account_name: [''] }),
+  });
+  menu = this.fb.group({ name: ['', Validators.required], category: [''], price: [0, Validators.min(1)] });
+  kasir = this.fb.group({
+    name: ['', Validators.required], email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
+  });
+
+  async ngOnInit() {
+    const cafe = (await this.auth.claims())!.cafe_id;
+    const mine = where('cafe_id', '==', cafe);
+    const locked = () => this.message.set('Data tidak bisa dibaca. Periksa status langganan.');
+    const list = <T>(name: string, set: (rows: T[]) => void) =>
+      onSnapshot(query(collection(this.db, name), mine), (s) => set(s.docs.map((d) => d.data() as T)), locked);
+
+    this.stops = [
+      onSnapshot(doc(this.db, 'cafes', cafe), (s) => {
+        if (this.profile.pristine) this.profile.patchValue(s.data() as Cafe);
+      }, locked),
+      list<MenuItem>('menus', (rows) => this.menus.set(rows)),
+      list<AppUser>('users', (rows) => this.staff.set(rows.filter((u) => u.role === 'kasir'))),
+      list<CafeTable>('tables', async (rows) => {
+        this.tables.set(rows.sort((a, b) => a.number.localeCompare(b.number)));
+        const codes = await Promise.all(rows.map(async (t) =>
+          [t.number, await toDataURL(`${location.origin}/order?cafe=${cafe}&table=${t.number}`, { width: 400 })]));
+        this.qr.set(Object.fromEntries(codes));
+      }),
+    ];
+  }
+
+  ngOnDestroy() { this.stops.forEach((s) => s()); }
+
+  send(method: 'post' | 'put' | 'delete', path: string, body?: object, after?: () => void) {
+    if (method === 'delete' && !this.askDelete(path)) return;
+    this.message.set('Menyimpan...');
+    this.http.request(method, `/api/owner/${path}`, { body }).subscribe({
+      next: () => { this.message.set('Tersimpan'); after?.(); },
+      error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal. Coba lagi.'),
+    });
+  }
+
+  private askDelete = (path: string) => window.confirm(`Hapus ${path.split('/')[0]} ini?`);
+
+  saveProfile() {
+    this.send('put', 'profile', this.profile.getRawValue(), () => this.profile.markAsPristine());
+  }
+
+  addMenu() {
+    this.send('post', 'menus', { ...this.menu.getRawValue(), available: true }, () => this.menu.reset());
+  }
+
+  toggle(m: MenuItem) { this.send('put', `menus/${m.id}`, { ...m, available: !m.available }); }
+
+  addKasir() { this.send('post', 'kasir', this.kasir.getRawValue(), () => this.kasir.reset()); }
+}

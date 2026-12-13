@@ -66,6 +66,12 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 		mw.Roles(models.RoleOwner),
 		mw.SubscriptionGuard(fb),
 	)
+	owner.PUT("/profile", h.UpdateProfile)
+	owner.POST("/menus", h.SaveMenu)
+	owner.PUT("/menus/:id", h.SaveMenu)
+	owner.DELETE("/menus/:id", h.DeleteMenu)
+	owner.POST("/tables", h.CreateTable)
+	owner.DELETE("/tables/:number", h.DeleteTable)
 	owner.POST("/kasir", h.CreateKasir)
 	owner.PUT("/kasir/:uid", h.UpdateKasir)
 	owner.DELETE("/kasir/:uid", h.DeleteKasir)

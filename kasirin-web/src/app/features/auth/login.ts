@@ -30,7 +30,7 @@ export class Login {
     try {
       const { email, password } = this.form.getRawValue();
       const role = await this.auth.login(email, password);
-      await this.router.navigateByUrl(role === 'superadmin' ? '/superadmin/dashboard' : '/kasir/dashboard');
+      await this.router.navigateByUrl(`/${role}/dashboard`);
     } catch (e: any) { console.error(e);
       this.error.set('Login gagal: ' + (e.code ?? e.status ?? e.message));
     } finally {
