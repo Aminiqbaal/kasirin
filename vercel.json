@@ -1,11 +1,10 @@
-
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "go",
-      "entrypoint": "."
+      "runtime": "container",
+      "entrypoint": "Dockerfile.vercel"
     },
     "kasirin-web": {
       "root": "kasirin-web"
