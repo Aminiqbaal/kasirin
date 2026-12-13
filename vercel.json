@@ -1,8 +1,10 @@
+
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
     "backend": {
-      "root": "backend"
+      "root": "backend",
+      "entrypoint": "api/index.go"
     },
     "kasirin-web": {
       "root": "kasirin-web"
