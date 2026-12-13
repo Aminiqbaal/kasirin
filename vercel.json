@@ -4,6 +4,7 @@
   "services": {
     "backend": {
       "root": "backend",
+      "entrypoint": "api/index.go",
       "runtime": "go"
     },
     "kasirin-web": {
