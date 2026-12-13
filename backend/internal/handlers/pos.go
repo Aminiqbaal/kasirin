@@ -121,6 +121,19 @@ func (h H) OrderAction(c *gin.Context) {
 			if sale, err = h.stockSale(tx, cafeID, ref.ID, o.Items, false); err != nil {
 				return err
 			}
+			if o.CustomerPhone != "" {
+				award, err := h.loyalty(tx, cafeID, o.CustomerPhone, 0)
+				if err != nil {
+					return err
+				}
+				stock := sale
+				sale = func() error {
+					if err := stock(); err != nil {
+						return err
+					}
+					return award(o.Total)
+				}
+			}
 			changes = []firestore.Update{{Path: "payment_status", Value: "paid"}, {Path: "status", Value: "diproses"}, {Path: "paid_at", Value: time.Now()}, {Path: "paid_by", Value: middleware.User(c).UID}}
 			tableStatus = "terisi"
 		case action == "done" && o.Status == "diproses":

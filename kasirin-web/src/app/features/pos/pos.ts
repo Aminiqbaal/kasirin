@@ -42,13 +42,24 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
           @for (t of tables(); track t.id) { <option [value]="t.number" [selected]="t.number === table()">Meja {{ t.number }}</option> }
         </select>
         <input class="w-full rounded border p-2" type="number" min="0" placeholder="Diskon (Rp)" [value]="discount() || ''" (input)="discount.set(num($event))" />
+        <div class="flex gap-2">
+          <input #phone class="grow rounded border p-2" type="tel" placeholder="Nomor HP member (opsional)" [value]="phone_()" (input)="setPhone(val($event))" />
+          <button class="rounded border px-3" (click)="findMember()">Cari</button>
+        </div>
+        @if (member(); as c) {
+          <p>{{ c.name }} · {{ c.points }} poin</p>
+          <input class="w-full rounded border p-2" type="number" min="0" [max]="c.points" placeholder="Tukar poin (1 poin = Rp100)" [value]="redeem() || ''" (input)="redeem.set(num($event))" />
+        } @else if (phone_()) {
+          <div class="flex gap-2"><input #name class="grow rounded border p-2" placeholder="Nama pelanggan baru" />
+            <button class="rounded border px-3" (click)="register(name.value)">Daftarkan</button></div>
+        }
         <p class="text-2xl font-bold">Total Rp{{ total().toLocaleString('id-ID') }}</p>
         <input class="w-full rounded border p-2" type="number" min="0" placeholder="Uang tunai diterima" [value]="cash() || ''" (input)="cash.set(num($event))" />
         @if (cash() >= total() && total() > 0) { <p>Kembalian Rp{{ (cash() - total()).toLocaleString('id-ID') }}</p> }
         <div class="flex gap-2">
           <button class="grow rounded bg-emerald-700 p-3 text-white disabled:opacity-40" [disabled]="!ready() || cash() < total()" (click)="pay('tunai')">Tunai</button>
           <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready()" (click)="pay('debit')">Debit</button>
-          <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready()" (click)="pay('qris')">QRIS</button>
+          <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready() || redeem() > 0" (click)="pay('qris')">QRIS</button>
         </div>
         <p role="status">{{ message() }}</p>
         @if (qr()) { <img [src]="qr()" alt="QRIS pembayaran" class="w-full max-w-xs" /><p>Cek uang masuk, lalu konfirmasi lunas di halaman pesanan.</p> }
@@ -78,7 +89,10 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     m.name.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  total = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount()));
+  total = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100));
+  phone_ = signal('');
+  redeem = signal(0);
+  member = signal<{ name: string; points: number } | null>(null);
   ready = computed(() => this.total() > 0 && !this.busy());
 
   async ngOnInit() {
@@ -104,7 +118,8 @@ export class Pos implements OnInit, OnDestroy {
     this.qr.set('');
     const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty }));
     const body = { items, payment_method, table: this.table(), discount: this.discount(),
-      cash_received: payment_method === 'tunai' ? this.cash() : 0 };
+      cash_received: payment_method === 'tunai' ? this.cash() : 0,
+      customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };
     this.http.post<Order>('/api/pos/orders', body).subscribe({
       next: (o) => {
         const change = payment_method === 'tunai' ? ` Kembalian Rp${(body.cash_received - o.total).toLocaleString('id-ID')}.` : '';
@@ -113,10 +128,33 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.setPhone('');
         this.busy.set(false);
         if (payment_method === 'qris') this.showQr(o.id);
       },
       error: (e: HttpErrorResponse) => { this.busy.set(false); this.message.set(e.error?.error ?? 'Gagal. Coba lagi.'); },
+    });
+  }
+
+  setPhone(v: string) {
+    this.phone_.set(v.replace(/\D/g, ''));
+    this.member.set(null);
+    this.redeem.set(0);
+  }
+
+  findMember() {
+    const phone = this.phone_();
+    if (!phone) return;
+    this.http.get<{ name: string; points: number }>(`/api/pos/customers/${phone}`).subscribe({
+      next: (c) => { if (phone === this.phone_()) this.member.set(c); this.message.set(''); },
+      error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal mencari.'),
+    });
+  }
+
+  register(name: string) {
+    this.http.post<{ name: string; points: number }>('/api/pos/customers', { phone: this.phone_(), name }).subscribe({
+      next: (c) => { this.member.set(c); this.message.set('Member terdaftar.'); },
+      error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal mendaftar.'),
     });
   }
 

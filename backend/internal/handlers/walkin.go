@@ -21,6 +21,8 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		Method   string `json:"payment_method" binding:"required,oneof=qris tunai debit"`
 		Discount int64  `json:"discount" binding:"min=0"`
 		Cash     int64  `json:"cash_received" binding:"min=0"`
+		Phone    string `json:"customer_phone" binding:"omitempty,number,min=8,max=15"`
+		Redeem   int64  `json:"redeem_points" binding:"min=0,max=1000000"`
 		Items    []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
@@ -58,11 +60,23 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
 			order.Total += m.Price * int64(it.Qty)
 		}
-		if in.Discount >= order.Total {
+		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {
+			return errors.New("tukar poin hanya untuk member yang membayar tunai atau debit")
+		}
+		var award func(int64) error
+		if in.Phone != "" {
+			var err error
+			if award, err = h.loyalty(tx, cafeID, in.Phone, in.Redeem); err != nil {
+				return err
+			}
+			order.CustomerPhone = in.Phone
+		}
+		discount := in.Discount + in.Redeem*pointValue
+		if discount >= order.Total {
 			return errors.New("diskon melebihi total")
 		}
-		order.Discount = in.Discount
-		order.Total -= in.Discount
+		order.Discount = discount
+		order.Total -= discount
 		tableStatus := "menunggu_pembayaran"
 		if in.Method != "qris" {
 			if in.Method == "tunai" {
@@ -80,6 +94,11 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			return err
 		}
 		if order.PaymentStatus == "paid" {
+			if award != nil {
+				if err := award(order.Total); err != nil {
+					return err
+				}
+			}
 			if err := sale(); err != nil {
 				return err
 			}

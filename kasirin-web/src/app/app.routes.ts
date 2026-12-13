@@ -11,6 +11,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/owner/owner').then((m) => m.Owner) },
   { path: 'kasir/shift', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
     loadComponent: () => import('./features/shift/shift').then((m) => m.ShiftPage) },
+  { path: 'owner/customers', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/customers/customers').then((m) => m.Customers) },
   { path: 'owner/finance', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/finance/finance').then((m) => m.Finance) },
   { path: 'kasir/pos', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
