@@ -1,0 +1,12 @@
+import { Routes } from '@angular/router';
+import { roleGuard } from './core/guards/role.guard';
+
+export const routes: Routes = [
+  { path: 'login', loadComponent: () => import('./features/auth/login').then((m) => m.Login) },
+  { path: 'order', loadComponent: () => import('./features/order/order').then((m) => m.OrderPage) },
+  { path: 'superadmin/dashboard', canActivate: [roleGuard('superadmin')],
+    loadComponent: () => import('./features/superadmin/superadmin').then((m) => m.Superadmin) },
+  { path: 'kasir/dashboard', canActivate: [roleGuard('kasir', 'owner')],
+    loadComponent: () => import('./features/kasir/kasir').then((m) => m.Kasir) },
+  { path: '**', redirectTo: 'login' },
+];

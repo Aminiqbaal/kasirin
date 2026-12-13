@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function role() { return request.auth.token.get('role', ''); }
+    function isSuper() { return signedIn() && role() == 'superadmin'; }
+    function member(cafeId) { return signedIn() && request.auth.token.get('cafe_id', '') == cafeId; }
+    function active(cafeId) {
+      let c = get(/databases/$(database)/documents/cafes/$(cafeId)).data;
+      return !(c.status in ['Suspended', 'Expired']) && c.subscription_end_date > request.time;
+    }
+
+    // Semua penulisan lewat backend Go (Admin SDK melewati rules).
+    match /superadmin_settings/payment {
+      allow read: if signedIn() && role() in ['superadmin', 'owner'];
+    }
+    match /cafes/{cafeId} {
+      allow read: if isSuper() || member(cafeId);
+    }
+    match /subscriptions/{id} {
+      allow read: if isSuper() || (role() == 'owner' && member(resource.data.cafe_id));
+    }
+    match /users/{uid} {
+      allow read: if isSuper() || (signedIn() && request.auth.uid == uid)
+        || (role() == 'owner' && member(resource.data.cafe_id));
+    }
+    match /tables/{id} {
+      allow read: if member(resource.data.cafe_id) && active(resource.data.cafe_id);
+    }
+    match /menus/{id} {
+      allow read: if member(resource.data.cafe_id) && active(resource.data.cafe_id);
+    }
+    match /orders/{id} {
+      allow get: if true; // pelanggan memantau pesanan lewat ID acak
+      allow list: if member(resource.data.cafe_id) && active(resource.data.cafe_id);
+    }
+  }
+}

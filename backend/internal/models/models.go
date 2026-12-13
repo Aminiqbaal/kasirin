@@ -1,0 +1,150 @@
+package models
+
+import "time"
+
+const (
+	ColSettings      = "superadmin_settings"
+	ColCafes         = "cafes"
+	ColSubscriptions = "subscriptions"
+	ColUsers         = "users"
+	ColTables        = "tables"
+	ColMenus         = "menus"
+	ColOrders        = "orders"
+
+	DocPayment     = "payment"
+	DocCredentials = "credentials"
+)
+
+type Role string
+
+const (
+	RoleSuperadmin Role = "superadmin"
+	RoleOwner      Role = "owner"
+	RoleKasir      Role = "kasir"
+)
+
+type CafeStatus string
+
+const (
+	CafeActive         CafeStatus = "Active"
+	CafePendingPayment CafeStatus = "Pending Payment"
+	CafeSuspended      CafeStatus = "Suspended"
+	CafeExpired        CafeStatus = "Expired"
+)
+
+type BankAccount struct {
+	BankName      string `firestore:"bank_name" json:"bank_name"`
+	AccountNumber string `firestore:"account_number" json:"account_number"`
+	AccountName   string `firestore:"account_name" json:"account_name"`
+}
+
+type Plan struct {
+	ID             string `firestore:"id" json:"id"`
+	Name           string `firestore:"name" json:"name"`
+	Price          int64  `firestore:"price" json:"price"` // Rupiah
+	DurationMonths int    `firestore:"duration_months" json:"duration_months"`
+}
+
+// superadmin_settings/payment
+type PaymentSettings struct {
+	Bank        BankAccount `firestore:"bank" json:"bank"`
+	QRISPayload string      `firestore:"qris_payload" json:"qris_payload"`
+	Plans       []Plan      `firestore:"plans" json:"plans"`
+}
+
+// superadmin_settings/credentials (hanya backend)
+type SuperadminCredentials struct {
+	UID                string    `firestore:"uid"`
+	Email              string    `firestore:"email"`
+	PasswordHash       string    `firestore:"password_hash"`
+	MustChangePassword bool      `firestore:"must_change_password"`
+	UpdatedAt          time.Time `firestore:"updated_at"`
+}
+
+// cafes/{cafeId}
+type Cafe struct {
+	ID                  string      `firestore:"id" json:"id"`
+	Name                string      `firestore:"name" json:"name"`
+	OwnerUID            string      `firestore:"owner_uid" json:"owner_uid"`
+	Address             string      `firestore:"address" json:"address"`
+	LogoURL             string      `firestore:"logo_url" json:"logo_url"`
+	ReceiptFooter       string      `firestore:"receipt_footer" json:"receipt_footer"`
+	Bank                BankAccount `firestore:"bank" json:"bank"`
+	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
+	Status              CafeStatus  `firestore:"status" json:"status"`
+	PlanID              string      `firestore:"plan_id" json:"plan_id"`
+	SubscriptionStart   time.Time   `firestore:"subscription_start_date" json:"subscription_start_date"`
+	SubscriptionEndDate time.Time   `firestore:"subscription_end_date" json:"subscription_end_date"`
+	CreatedAt           time.Time   `firestore:"created_at" json:"created_at"`
+}
+
+// HasAccess: "Pending Payment" tetap boleh beroperasi selama masa aktif belum lewat.
+func (c Cafe) HasAccess(now time.Time) bool {
+	return c.Status != CafeSuspended && c.Status != CafeExpired && c.SubscriptionEndDate.After(now)
+}
+
+// subscriptions/{id}: riwayat pembayaran langganan
+type Subscription struct {
+	ID         string     `firestore:"id" json:"id"`
+	CafeID     string     `firestore:"cafe_id" json:"cafe_id"`
+	Plan       Plan       `firestore:"plan" json:"plan"` // snapshot harga saat transaksi
+	ProofURL   string     `firestore:"proof_url" json:"proof_url"`
+	Status     string     `firestore:"status" json:"status"` // pending | approved | rejected
+	Note       string     `firestore:"note" json:"note"`
+	CreatedAt  time.Time  `firestore:"created_at" json:"created_at"`
+	VerifiedAt *time.Time `firestore:"verified_at" json:"verified_at"`
+}
+
+// users/{uid}
+type User struct {
+	UID       string    `firestore:"uid" json:"uid"`
+	Email     string    `firestore:"email" json:"email"`
+	Name      string    `firestore:"name" json:"name"`
+	Role      Role      `firestore:"role" json:"role"`
+	CafeID    string    `firestore:"cafe_id" json:"cafe_id"` // kosong untuk superadmin
+	Active    bool      `firestore:"active" json:"active"`
+	CreatedAt time.Time `firestore:"created_at" json:"created_at"`
+}
+
+// tables/{id}
+type Table struct {
+	ID             string `firestore:"id" json:"id"`
+	CafeID         string `firestore:"cafe_id" json:"cafe_id"`
+	Number         string `firestore:"number" json:"number"`
+	Status         string `firestore:"status" json:"status"` // kosong | menunggu_pembayaran | terisi | selesai
+	CurrentOrderID string `firestore:"current_order_id" json:"current_order_id"`
+}
+
+// menus/{id}
+type Menu struct {
+	ID        string `firestore:"id" json:"id"`
+	CafeID    string `firestore:"cafe_id" json:"cafe_id"`
+	Name      string `firestore:"name" json:"name"`
+	Category  string `firestore:"category" json:"category"`
+	Price     int64  `firestore:"price" json:"price"`
+	PhotoURL  string `firestore:"photo_url" json:"photo_url"`
+	Available bool   `firestore:"available" json:"available"`
+}
+
+type OrderItem struct {
+	MenuID string `firestore:"menu_id" json:"menu_id"`
+	Name   string `firestore:"name" json:"name"`
+	Price  int64  `firestore:"price" json:"price"`
+	Qty    int    `firestore:"qty" json:"qty"`
+	Note   string `firestore:"note" json:"note"`
+}
+
+// orders/{id}
+type Order struct {
+	ID            string      `firestore:"id" json:"id"`
+	CafeID        string      `firestore:"cafe_id" json:"cafe_id"`
+	TableNumber   string      `firestore:"table_number" json:"table_number"`
+	Items         []OrderItem `firestore:"items" json:"items"`
+	Total         int64       `firestore:"total" json:"total"`
+	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit
+	PaymentStatus string      `firestore:"payment_status" json:"payment_status"` // unpaid | paid
+	Status        string      `firestore:"status" json:"status"`                 // menunggu_pembayaran | diproses | selesai | batal
+	Source        string      `firestore:"source" json:"source"`                 // qr | kasir
+	CreatedAt     time.Time   `firestore:"created_at" json:"created_at"`
+	PaidAt        *time.Time  `firestore:"paid_at" json:"paid_at"`
+}
