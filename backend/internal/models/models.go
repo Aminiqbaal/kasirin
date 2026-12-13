@@ -71,6 +71,9 @@ type Cafe struct {
 	ReceiptFooter       string      `firestore:"receipt_footer" json:"receipt_footer"`
 	TaxPercent          int64       `firestore:"tax_percent" json:"tax_percent"`
 	ServicePercent      int64       `firestore:"service_percent" json:"service_percent"`
+	OnlineEnabled       bool        `firestore:"online_enabled" json:"online_enabled"`
+	KitchenDisabled     bool        `firestore:"kitchen_disabled" json:"kitchen_disabled"`
+	ReceiptWidth        int         `firestore:"receipt_width" json:"receipt_width"`
 	Bank                BankAccount `firestore:"bank" json:"bank"`
 	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
 	Status              CafeStatus  `firestore:"status" json:"status"`
@@ -103,6 +106,7 @@ type User struct {
 	Email     string    `firestore:"email" json:"email"`
 	Name      string    `firestore:"name" json:"name"`
 	Role      Role      `firestore:"role" json:"role"`
+	Denied    []string  `firestore:"denied" json:"denied"`
 	CafeID    string    `firestore:"cafe_id" json:"cafe_id"` // kosong untuk superadmin
 	Active    bool      `firestore:"active" json:"active"`
 	CreatedAt time.Time `firestore:"created_at" json:"created_at"`
@@ -152,6 +156,8 @@ type Order struct {
 	CashReceived  int64       `firestore:"cash_received" json:"cash_received"`
 	PaidBy        string      `firestore:"paid_by" json:"paid_by"`
 	CustomerPhone string      `firestore:"customer_phone" json:"customer_phone"`
+	CustomerName  string      `firestore:"customer_name" json:"customer_name"`
+	Contact       string      `firestore:"contact" json:"contact"`
 	Service       int64       `firestore:"service" json:"service"`
 	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit

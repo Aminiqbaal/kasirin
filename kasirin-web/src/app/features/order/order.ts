@@ -7,7 +7,7 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
 @Component({
   template: `
     <main class="mx-auto max-w-md p-4">
-      <h1 class="text-2xl font-bold">{{ name() }} · Meja {{ table() }}</h1>
+      <h1 class="text-2xl font-bold">{{ name() }} · {{ table() ? 'Meja ' + table() : 'Pesan online, ambil di tempat' }}</h1>
       <p class="text-red-600">{{ error() }}</p>
       @if (order(); as o) {
         <p class="mt-4 text-lg">Status: {{ o.status.replace('_', ' ') }}</p>
@@ -17,6 +17,10 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
           <p>Setelah membayar, tunjukkan bukti ke kasir.</p>
         }
       } @else {
+        @if (!table()) {
+          <input #who class="mb-2 w-full rounded border p-2" placeholder="Nama Anda" (input)="buyer = who.value" />
+          <input #hp class="mb-2 w-full rounded border p-2" type="tel" placeholder="Nomor HP" (input)="contact = hp.value" />
+        }
         @for (m of menus(); track m.id) {
           <div class="border-b py-3">
             <div class="flex items-center justify-between">
@@ -46,6 +50,8 @@ export class OrderPage implements OnInit, OnDestroy {
   private db = inject(Firestore);
   private stop?: Unsubscribe;
   name = signal('');
+  buyer = '';
+  contact = '';
   charges = signal('');
   menus = signal<MenuItem[]>([]);
   qty = signal<Record<string, number>>({});
@@ -75,7 +81,7 @@ export class OrderPage implements OnInit, OnDestroy {
     this.error.set('');
     const items = Object.entries(this.qty()).filter(([, q]) => q > 0)
       .map(([menu_id, qty]) => ({ menu_id, qty, note: this.notes[menu_id] ?? '' }));
-    this.http.post<{ id: string }>(`/api/public/cafes/${this.cafe()}/orders`, { table: this.table(), payment_method: method, items })
+    this.http.post<{ id: string }>(`/api/public/cafes/${this.cafe()}/orders`, { table: this.table() ?? '', customer_name: this.buyer, contact: this.contact, payment_method: method, items })
       .subscribe({ next: ({ id }) => this.watch(id, method), error: this.onError });
   }
 

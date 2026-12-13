@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Firestore, Unsubscribe, collection, onSnapshot, query, where } from '@angular/fire/firestore';
+import { Firestore, Unsubscribe, collection, doc, getDoc, onSnapshot, query, where } from '@angular/fire/firestore';
 import { CafeTable, Order, TableStatus } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -10,7 +10,7 @@ import { AuthService } from '../../core/services/auth.service';
   template: `
     <main class="p-4">
       <p class="text-red-600">{{ error() }}</p>
-      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a>
+      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> @if (kitchen()) { <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a> }
       <h2 class="text-xl font-bold">Meja</h2>
       <div class="my-3 grid grid-cols-3 gap-3 md:grid-cols-6">
         @for (t of tables(); track t.id) {
@@ -25,6 +25,7 @@ import { AuthService } from '../../core/services/auth.service';
       @for (o of orders(); track o.id) {
         <article class="my-2 rounded border p-3">
           <p class="font-bold">{{ o.table_number ? 'Meja ' + o.table_number : 'Bawa pulang' }} · Rp{{ o.total.toLocaleString('id-ID') }} · {{ o.payment_method }}</p>
+          @if (o.customer_name) { <p>Online: {{ o.customer_name }} · {{ o.contact }}</p> }
           @for (i of o.items; track $index) { <p>{{ i.qty }}x {{ i.name }} {{ i.note }}</p> }
           <div class="mt-2 flex flex-wrap gap-4">
             <select class="rounded border p-2" aria-label="Pindah meja" (change)="move(o.id, $any($event.target))">
@@ -50,6 +51,7 @@ export class Kasir implements OnInit, OnDestroy {
   tables = signal<CafeTable[]>([]);
   orders = signal<Order[]>([]);
   error = signal('');
+  kitchen = signal(false);
   colors: Record<TableStatus, string> = {
     kosong: 'bg-slate-100', menunggu_pembayaran: 'bg-amber-200', terisi: 'bg-sky-200', selesai: 'bg-emerald-200',
   };
@@ -58,6 +60,7 @@ export class Kasir implements OnInit, OnDestroy {
     const cafe = (await this.auth.claims())!.cafe_id;
     const locked = () => this.error.set('Data tidak bisa dibaca. Periksa status langganan kafe.');
     const mine = where('cafe_id', '==', cafe);
+    getDoc(doc(this.db, 'cafes', cafe)).then((s) => this.kitchen.set(!s.data()?.['kitchen_disabled']), locked);
     this.stops = [
       onSnapshot(query(collection(this.db, 'tables'), mine), (s) =>
         this.tables.set(s.docs.map((d) => d.data() as CafeTable).sort((a, b) => a.number.localeCompare(b.number))), locked),

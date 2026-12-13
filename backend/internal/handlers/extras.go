@@ -28,6 +28,10 @@ func (h H) MoveTable(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "data tidak valid")
 		return
 	}
+	if denied(c, "pindah") {
+		fail(c, http.StatusForbidden, "Anda tidak diizinkan memindah meja")
+		return
+	}
 	cafeID := middleware.User(c).CafeID
 	db := h.FB.Store
 	tables := db.Collection(models.ColTables)

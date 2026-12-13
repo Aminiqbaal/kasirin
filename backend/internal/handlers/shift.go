@@ -175,6 +175,10 @@ func (h H) AddEntry(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "kategori dan jumlah wajib diisi")
 		return
 	}
+	if denied(c, "keuangan") {
+		fail(c, http.StatusForbidden, "Anda tidak diizinkan mencatat keuangan")
+		return
+	}
 	u := middleware.User(c)
 	ref := h.FB.Store.Collection(colFinance).NewDoc()
 	_, err := ref.Create(c, entry{ID: ref.ID, CafeID: u.CafeID, Type: in.Type, Category: in.Category,

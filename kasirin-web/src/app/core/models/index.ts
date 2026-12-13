@@ -30,6 +30,7 @@ export interface AppUser {
   email: string;
   name: string;
   role: Role;
+  denied?: string[];
   cafe_id: string;
   active: boolean;
   created_at: Timestamp;
@@ -44,6 +45,9 @@ export interface Cafe {
   receipt_footer: string;
   tax_percent?: number;
   service_percent?: number;
+  online_enabled?: boolean;
+  kitchen_disabled?: boolean;
+  receipt_width?: number;
   bank: BankAccount;
   qris_payload: string;
   status: CafeStatus;
@@ -96,6 +100,8 @@ export interface OrderItem {
 }
 
 export interface Order {
+  customer_name?: string;
+  contact?: string;
   id: string;
   cafe_id: string;
   table_number: string;

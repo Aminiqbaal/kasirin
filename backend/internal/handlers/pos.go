@@ -45,7 +45,9 @@ func (h H) PublicMenu(c *gin.Context) {
 // CreateOrder: harga dan total dihitung server dari database.
 func (h H) CreateOrder(c *gin.Context) {
 	var in struct {
-		Table  string `json:"table" binding:"required,alphanum,max=10"`
+		Table   string `json:"table" binding:"omitempty,alphanum,max=10"`
+		Name    string `json:"customer_name" binding:"max=60"`
+		Contact string `json:"contact" binding:"max=30"`
 		Method string `json:"payment_method" binding:"required,oneof=qris tunai debit"`
 		Items  []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
@@ -61,16 +63,25 @@ func (h H) CreateOrder(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if in.Table == "" && (!cafe.OnlineEnabled || in.Name == "" || in.Contact == "") {
+		fail(c, http.StatusBadRequest, "toko online tidak aktif, atau nama dan nomor HP belum diisi")
+		return
+	}
 	db := h.FB.Store
 	ref := db.Collection(models.ColOrders).NewDoc()
 	table := db.Collection(models.ColTables).Doc(cafe.ID + "_" + in.Table)
 
 	err := db.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
-		if _, err := tx.Get(table); err != nil {
-			return err
+		if in.Table != "" {
+			if _, err := tx.Get(table); err != nil {
+				return err
+			}
 		}
 		o := models.Order{ID: ref.ID, CafeID: cafe.ID, TableNumber: in.Table, PaymentMethod: in.Method,
 			PaymentStatus: "unpaid", Status: "menunggu_pembayaran", Source: "qr", CreatedAt: time.Now()}
+		if in.Table == "" {
+			o.Source, o.CustomerName, o.Contact = "online", in.Name, in.Contact
+		}
 		for _, it := range in.Items {
 			snap, err := tx.Get(db.Collection(models.ColMenus).Doc(it.MenuID))
 			if err != nil {
@@ -89,6 +100,9 @@ func (h H) CreateOrder(c *gin.Context) {
 		}
 		if err := tx.Create(ref, o); err != nil {
 			return err
+		}
+		if in.Table == "" {
+			return nil
 		}
 		return tx.Update(table, []firestore.Update{{Path: "status", Value: "menunggu_pembayaran"}, {Path: "current_order_id", Value: ref.ID}})
 	})

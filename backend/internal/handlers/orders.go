@@ -56,7 +56,7 @@ func (h H) Receipt(c *gin.Context) {
 		return
 	}
 	width := 58.0
-	if c.Query("width") == "80" {
+	if q := c.Query("width"); q == "80" || (q == "" && cafe.ReceiptWidth == 80) {
 		width = 80
 	}
 	data, err := pdf.Receipt(c, cafe, o, width)

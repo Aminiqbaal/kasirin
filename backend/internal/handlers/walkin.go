@@ -33,6 +33,10 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "pesanan tidak valid")
 		return
 	}
+	if in.Discount > 0 && denied(c, "diskon") {
+		fail(c, http.StatusForbidden, "Anda tidak diizinkan memberi diskon")
+		return
+	}
 	cafeID := middleware.User(c).CafeID
 	db := h.FB.Store
 	ref := db.Collection(models.ColOrders).NewDoc()

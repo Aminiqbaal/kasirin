@@ -81,6 +81,8 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.DELETE("/menus/:id", h.DeleteMenu)
 	owner.GET("/customers", h.ListCustomers)
 	owner.GET("/customers/:phone/orders", h.CustomerOrders)
+	owner.PUT("/settings", h.SaveSettings)
+	owner.PUT("/kasir/:uid/access", h.SaveAccess)
 	owner.GET("/costs", h.ListCosts)
 	owner.PUT("/costs/:id", h.SaveCost)
 	owner.GET("/finance", h.CashFlow)
