@@ -11,6 +11,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/dashboard/dashboard').then((m) => m.Dashboard) },
   { path: 'owner/manage', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/owner/owner').then((m) => m.Owner) },
+  { path: 'owner/cafes', canActivate: [roleGuard('owner')],
+    loadComponent: () => import('./features/cafes/cafes').then((m) => m.Cafes) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

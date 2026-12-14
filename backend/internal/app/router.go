@@ -71,6 +71,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	billing := private.Group("/billing", mw.Roles(models.RoleOwner))
 	billing.GET("", h.Billing)
 	billing.GET("/branches", h.Branches)
+	billing.POST("/branches", h.AddMyCafe)
 	billing.POST("/switch", h.SwitchBranch)
 	billing.POST("", h.RequestRenewal)
 

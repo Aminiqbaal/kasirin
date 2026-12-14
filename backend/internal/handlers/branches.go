@@ -42,7 +42,8 @@ func (h H) Branches(c *gin.Context) {
 	}
 	list := []gin.H{}
 	for _, x := range cafes {
-		list = append(list, gin.H{"id": x.ID, "name": x.Name})
+		list = append(list, gin.H{"id": x.ID, "name": x.Name,
+			"active": x.HasAccess(time.Now()), "until": x.SubscriptionEndDate})
 	}
 	c.JSON(http.StatusOK, gin.H{"current": u.CafeID, "branches": list})
 }

@@ -1,10 +1,11 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CafeStatus, PaymentSettings, Plan } from '../../core/models';
 
 interface Overview {
+  owners: Record<string, string>;
   cafes: { owner_uid: string; id: string; name: string; status: CafeStatus; subscription_end_date: string }[];
   pending: { id: string; cafe_id: string; plan: Plan; note: string; proof_url: string }[];
   revenue: number;
@@ -26,19 +27,22 @@ interface Overview {
             <button class="ml-2 underline" (click)="send('post', 'subscriptions/' + p.id + '/approve')">Setujui</button>
             <button class="ml-2 underline" (click)="send('post', 'subscriptions/' + p.id + '/reject')">Tolak</button></p>
         } @empty { <p>Tidak ada.</p> }
-        <h2 class="font-bold">Daftar kafe</h2>
-        @for (c of d.cafes; track c.id) {
-          <p class="border-b py-2">{{ c.name }} · {{ c.status }} · s.d. {{ c.subscription_end_date.slice(0, 10) }}
-            <button class="ml-2 underline" (click)="send('put', 'cafes/' + c.id + '/status', { status: c.status === 'Suspended' ? 'Active' : 'Suspended' })">
-              {{ c.status === 'Suspended' ? 'Aktifkan' : 'Suspend' }}</button></p>
+        <h2 class="font-bold">Daftar owner dan cafe</h2>
+        @for (g of groups(); track g.uid) {
+          <article class="space-y-2 p-4">
+            <p class="font-bold">{{ g.owner }} · {{ g.cafes.length }} cafe</p>
+            @for (c of g.cafes; track c.id) {
+              <p class="border-b py-1">{{ c.name }} · {{ c.status }} · s.d. {{ c.subscription_end_date.slice(0, 10) }}
+                <button class="ml-2 underline" (click)="send('put', 'cafes/' + c.id + '/status', { status: c.status === 'Suspended' ? 'Active' : 'Suspended' })">
+                  {{ c.status === 'Suspended' ? 'Aktifkan' : 'Suspend' }}</button></p>
+            }
+            <div class="flex flex-wrap gap-2">
+              <input #branch class="grow" placeholder="Nama cafe baru" />
+              <select #plan aria-label="Paket"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select>
+              <button class="border px-3" (click)="send('post', 'branches', { owner_uid: g.uid, cafe_name: branch.value, plan_id: plan.value }); branch.value = ''">+ Cafe (langsung aktif)</button>
+            </div>
+          </article>
         }
-        <h2 class="font-bold">Tambah cabang</h2>
-        <select #owner class="w-full rounded border p-2" aria-label="Owner">
-          @for (c of d.cafes; track c.id) { <option [value]="c.owner_uid">Owner dari {{ c.name }}</option> }
-        </select>
-        <input #branch class="w-full rounded border p-2" placeholder="Nama cabang baru" />
-        <select #plan class="w-full rounded border p-2" aria-label="Paket"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select>
-        <button class="w-full rounded border p-2" (click)="send('post', 'branches', { owner_uid: owner.value, cafe_name: branch.value, plan_id: plan.value }); branch.value = ''">Buat cabang</button>
       }
       <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-2">
         <h2 class="font-bold">Rekening dan harga paket</h2>
@@ -61,6 +65,13 @@ export class BillingAdmin implements OnInit {
   });
 
   ngOnInit() { this.load(); }
+
+  groups = computed(() => {
+    const d = this.data();
+    if (!d) return [];
+    return [...new Set(d.cafes.map((c) => c.owner_uid))].map((uid) =>
+      ({ uid, owner: d.owners[uid] ?? uid, cafes: d.cafes.filter((c) => c.owner_uid === uid) }));
+  });
 
   name = (id: string) => this.data()?.cafes.find((c) => c.id === id)?.name ?? id;
 

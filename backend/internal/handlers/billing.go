@@ -135,7 +135,16 @@ func (h H) Overview(c *gin.Context) {
 			pending = append(pending, s)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"cafes": cafes, "pending": pending, "revenue": revenue, "settings": settings})
+	users, uerr := h.FB.Store.Collection(models.ColUsers).Where("role", "==", "owner").Documents(c).GetAll()
+	if uerr != nil {
+		fail(c, http.StatusInternalServerError, "gagal memuat owner")
+		return
+	}
+	owners := map[string]string{}
+	for _, u := range decode[models.User](users) {
+		owners[u.UID] = u.Name + " (" + u.Email + ")"
+	}
+	c.JSON(http.StatusOK, gin.H{"owners": owners, "cafes": cafes, "pending": pending, "revenue": revenue, "settings": settings})
 }
 
 // DecideSubscription: approve memperpanjang dari tanggal jatuh tempo atau hari ini, mana yang lebih akhir.
