@@ -2,7 +2,6 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Firestore, Unsubscribe, collection, doc, onSnapshot, query, where } from '@angular/fire/firestore';
-import { RouterLink } from '@angular/router';
 import { toDataURL } from 'qrcode';
 import { compressImage } from '../../core/image';
 import { Branches } from '../branches/branches';
@@ -10,7 +9,7 @@ import { AppUser, Cafe, CafeTable, MenuItem } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, Branches],
+  imports: [ReactiveFormsModule, Branches],
   styles: `input:not([type=file]), textarea { width: 100%; }
     form:not(.plain), section { background: #fff; border: 1px solid #e3ecf7; border-radius: 1rem; padding: 1rem; }
     section form { border: 0; padding: 0; }
@@ -18,8 +17,7 @@ import { AuthService } from '../../core/services/auth.service';
     form button { background: #0b6fb8; color: #fff; }`,
   template: `
     <main class="mx-auto max-w-2xl space-y-8 p-4">
-      <header class="space-y-3"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
-        <nav class="flex w-full gap-2 overflow-x-auto pb-1"><a class="chip" routerLink="/owner/subscription">Langganan</a><a class="chip" routerLink="/owner/stock">Stok</a><a class="chip" routerLink="/owner/finance">Keuangan</a><a class="chip" routerLink="/owner/customers">Pelanggan</a><a class="chip" routerLink="/owner/settings">Pengaturan</a><a class="chip" routerLink="/owner/reports">Laporan</a><a class="chip" routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
+      <header class="space-y-3"><h1 class="text-2xl font-bold">Dashboard Owner</h1></header>
       <p class="sticky top-0 rounded-lg bg-amber-100 px-3 empty:hidden" role="status">{{ message() }}</p>
 
       <app-branches />
