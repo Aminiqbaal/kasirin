@@ -26,6 +26,9 @@ func (h H) costMap(c *gin.Context, cafeID string) (map[string]int64, error) {
 	for _, v := range decode[menuCost](docs) {
 		costs[v.ID] = v.Cost
 	}
+	if err == nil {
+		err = h.recipeCosts(c, cafeID, costs)
+	}
 	return costs, err
 }
 

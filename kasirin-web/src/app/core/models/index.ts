@@ -4,7 +4,7 @@ export type Role = 'superadmin' | 'owner' | 'kasir';
 export type CafeStatus = 'Active' | 'Pending Payment' | 'Suspended' | 'Expired';
 export type TableStatus = 'kosong' | 'menunggu_pembayaran' | 'terisi' | 'selesai';
 export type OrderStatus = 'menunggu_pembayaran' | 'diproses' | 'selesai' | 'batal';
-export type PaymentMethod = 'qris' | 'tunai' | 'debit';
+export type PaymentMethod = 'qris' | 'tunai' | 'debit' | 'online';
 
 export interface BankAccount {
   bank_name: string;
@@ -50,6 +50,9 @@ export interface Cafe {
   receipt_width?: number;
   wifi_ssid?: string;
   wifi_password?: string;
+  gofood_fee?: number;
+  grabfood_fee?: number;
+  shopeefood_fee?: number;
   bank: BankAccount;
   qris_payload: string;
   status: CafeStatus;
@@ -105,6 +108,8 @@ export interface OrderItem {
 export interface Order {
   customer_name?: string;
   contact?: string;
+  channel?: string;
+  channel_ref?: string;
   id: string;
   cafe_id: string;
   table_number: string;

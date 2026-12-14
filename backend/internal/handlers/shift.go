@@ -206,11 +206,12 @@ func (h H) CashFlow(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "gagal memuat harga modal")
 		return
 	}
-	var sales, income, expense, tax, cogs, inventory int64
+	var sales, income, expense, tax, cogs, inventory, commission int64
 	for _, o := range decode[models.Order](orders) {
 		if o.PaymentStatus == "paid" && o.Status != "batal" && o.PaidAt != nil && inRange(*o.PaidAt) {
 			sales += o.Total
 			tax += o.Tax
+			commission += o.Commission
 			for _, it := range o.Items {
 				cogs += costs[it.MenuID] * int64(it.Qty)
 			}
@@ -233,6 +234,6 @@ func (h H) CashFlow(c *gin.Context) {
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].CreatedAt.After(entries[j].CreatedAt) })
 	c.JSON(http.StatusOK, gin.H{"sales": sales, "income": income, "expense": expense,
-		"net": sales + income - expense, "tax": tax, "cogs": cogs,
-		"profit": sales - tax - cogs + income - (expense - inventory), "entries": entries})
+		"net": sales - commission + income - expense, "commission": commission, "tax": tax, "cogs": cogs,
+		"profit": sales - tax - cogs - commission + income - (expense - inventory), "entries": entries})
 }

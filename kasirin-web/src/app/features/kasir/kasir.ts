@@ -25,6 +25,7 @@ import { AuthService } from '../../core/services/auth.service';
       @for (o of orders(); track o.id) {
         <article class="my-2 rounded border p-3">
           <p class="font-bold">{{ o.table_number ? 'Meja ' + o.table_number : 'Bawa pulang' }} · Rp{{ o.total.toLocaleString('id-ID') }} · {{ o.payment_method }}</p>
+          @if (o.channel) { <p class="font-semibold text-emerald-700">{{ o.channel }} · {{ o.channel_ref }}</p> }
           @if (o.customer_name) { <p>Online: {{ o.customer_name }} · {{ o.contact }}</p> }
           @for (i of o.items; track $index) { <p>{{ i.qty }}x {{ i.name }} {{ i.note }}</p> }
           <div class="mt-2 flex flex-wrap gap-4">

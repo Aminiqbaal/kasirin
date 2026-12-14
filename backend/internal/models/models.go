@@ -76,6 +76,9 @@ type Cafe struct {
 	ReceiptWidth        int         `firestore:"receipt_width" json:"receipt_width"`
 	WifiSSID            string      `firestore:"wifi_ssid" json:"wifi_ssid"`
 	WifiPassword        string      `firestore:"wifi_password" json:"wifi_password"`
+	GofoodFee           int64       `firestore:"gofood_fee" json:"gofood_fee"`
+	GrabfoodFee         int64       `firestore:"grabfood_fee" json:"grabfood_fee"`
+	ShopeefoodFee       int64       `firestore:"shopeefood_fee" json:"shopeefood_fee"`
 	Bank                BankAccount `firestore:"bank" json:"bank"`
 	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
 	Status              CafeStatus  `firestore:"status" json:"status"`
@@ -161,6 +164,9 @@ type Order struct {
 	CustomerPhone string      `firestore:"customer_phone" json:"customer_phone"`
 	CustomerName  string      `firestore:"customer_name" json:"customer_name"`
 	Contact       string      `firestore:"contact" json:"contact"`
+	Channel       string      `firestore:"channel" json:"channel"`
+	ChannelRef    string      `firestore:"channel_ref" json:"channel_ref"`
+	Commission    int64       `firestore:"commission" json:"commission"`
 	Service       int64       `firestore:"service" json:"service"`
 	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit

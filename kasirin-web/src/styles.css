@@ -44,3 +44,8 @@
   background: #fff; border: 1px solid #e3ecf7; border-radius: 1rem; padding: 1.25rem;
 }
 .wide main > form:not(.card) > :is(h2, button, textarea, div) { grid-column: 1 / -1; }
+
+/* Judul halaman sebagai banner merek; tautan "kembali" digantikan sidebar. */
+.wide main h1 { background: linear-gradient(120deg, #17233f, #2456d6 60%, #16a3c4); color: #fff; padding: 1.1rem 1.25rem; border-radius: 1rem; border-bottom: 4px solid #f59e0b; }
+.wide main > a[href="/owner/dashboard"] { display: none; }
+.wide .bg-slate-100 { background: #fff; border: 2px dashed #b9cce8; }

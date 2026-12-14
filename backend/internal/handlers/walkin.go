@@ -18,11 +18,13 @@ import (
 func (h H) CreateWalkIn(c *gin.Context) {
 	var in struct {
 		Table    string `json:"table" binding:"omitempty,alphanum,max=10"`
-		Method   string `json:"payment_method" binding:"required,oneof=qris tunai debit"`
+		Method   string `json:"payment_method" binding:"required,oneof=qris tunai debit online"`
 		Discount int64  `json:"discount" binding:"min=0"`
 		Cash     int64  `json:"cash_received" binding:"min=0"`
 		Phone    string `json:"customer_phone" binding:"omitempty,number,min=8,max=15"`
 		Redeem   int64  `json:"redeem_points" binding:"min=0,max=1000000"`
+		Channel  string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
+		Ref      string `json:"channel_ref" binding:"max=40"`
 		Items    []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
@@ -35,6 +37,10 @@ func (h H) CreateWalkIn(c *gin.Context) {
 	}
 	if in.Discount > 0 && denied(c, "diskon") {
 		fail(c, http.StatusForbidden, "Anda tidak diizinkan memberi diskon")
+		return
+	}
+	if (in.Channel != "") != (in.Method == "online") {
+		fail(c, http.StatusBadRequest, "pilih platform ojek online")
 		return
 	}
 	cafeID := middleware.User(c).CafeID
@@ -81,7 +87,13 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		}
 		order.Discount = discount
 		order.Total -= discount
-		applyCharges(&order, c.MustGet("cafe").(models.Cafe))
+		cafe := c.MustGet("cafe").(models.Cafe)
+		if in.Channel == "" {
+			applyCharges(&order, cafe)
+		} else { // harga platform: tanpa pajak/layanan kafe, komisi dicatat
+			fee := map[string]int64{"gofood": cafe.GofoodFee, "grabfood": cafe.GrabfoodFee, "shopeefood": cafe.ShopeefoodFee}[in.Channel]
+			order.Channel, order.ChannelRef, order.Commission = in.Channel, in.Ref, order.Total*fee/100
+		}
 		tableStatus := "menunggu_pembayaran"
 		if in.Method != "qris" {
 			if in.Method == "tunai" {

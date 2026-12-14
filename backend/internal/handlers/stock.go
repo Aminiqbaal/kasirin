@@ -77,6 +77,11 @@ func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []
 			return h.writeStock(tx, ref, m, "penjualan", -n, orderID)
 		})
 	}
+	bahan, err := h.ingredientSale(tx, cafeID, orderID, qty, strict)
+	if err != nil {
+		return nil, err
+	}
+	writes = append(writes, bahan)
 	return func() error {
 		for _, w := range writes {
 			if err := w(); err != nil {

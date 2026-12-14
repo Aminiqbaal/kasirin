@@ -57,11 +57,20 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
         <p class="text-2xl font-bold">Total Rp{{ total().toLocaleString('id-ID') }}</p>
         <input class="w-full rounded border p-2" type="number" min="0" placeholder="Uang tunai diterima" [value]="cash() || ''" (input)="cash.set(num($event))" />
         @if (cash() >= total() && total() > 0) { <p>Kembalian Rp{{ (cash() - total()).toLocaleString('id-ID') }}</p> }
-        <div class="flex gap-2">
+        <select class="w-full" aria-label="Jenis pesanan" (change)="channel.set(val($event))">
+          <option value="" [selected]="!channel()">Makan di tempat / bungkus</option>
+          <option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option>
+        </select>
+        @if (channel()) {
+          <input #orderNo class="w-full" placeholder="Nomor pesanan aplikasi" (input)="channelRef = orderNo.value" />
+          <button class="w-full bg-emerald-700 p-3 text-white" [disabled]="!ready()" (click)="pay('online')">Simpan pesanan ojek online</button>
+        } @else {
+          <div class="flex gap-2">
           <button class="grow rounded bg-emerald-700 p-3 text-white disabled:opacity-40" [disabled]="!ready() || cash() < total()" (click)="pay('tunai')">Tunai</button>
           <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready()" (click)="pay('debit')">Debit</button>
           <button class="grow rounded border p-3 disabled:opacity-40" [disabled]="!ready() || redeem() > 0" (click)="pay('qris')">QRIS</button>
         </div>
+        }
         <p role="status">{{ message() }}</p>
         @if (qr()) { <img [src]="qr()" alt="QRIS pembayaran" class="w-full max-w-xs" /><p>Cek uang masuk, lalu konfirmasi lunas di halaman pesanan.</p> }
       </section>
@@ -83,6 +92,8 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  channel = signal('');
+  channelRef = '';
   message = signal('');
   qr = signal('');
 
@@ -135,7 +146,7 @@ export class Pos implements OnInit, OnDestroy {
     this.message.set('Menyimpan...');
     this.qr.set('');
     const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty }));
-    const body = { items, payment_method, table: this.table(), discount: this.discount(),
+    const body = { items, payment_method, channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };
     this.http.post<Order>('/api/pos/orders', body).subscribe({
@@ -146,6 +157,8 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.channel.set('');
+        this.channelRef = '';
         this.setPhone('');
         this.busy.set(false);
         if (payment_method === 'qris') this.showQr(o.id);

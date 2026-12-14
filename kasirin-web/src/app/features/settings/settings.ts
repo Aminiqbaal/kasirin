@@ -31,6 +31,13 @@ import { AuthService } from '../../core/services/auth.service';
         <input #wpass class="w-full" placeholder="Password WiFi" maxlength="64" [value]="c.wifi_password || ''" />
         <button class="w-full bg-emerald-700 p-3 text-white" (click)="put('wifi', { wifi_ssid: ssid.value, wifi_password: wpass.value })">Simpan WiFi</button>
       }
+      @if (cafe(); as c) {
+        <h2 class="font-bold">Komisi ojek online (%)</h2>
+        <label class="block">GoFood<input #gf class="w-full" type="number" min="0" max="90" [value]="c.gofood_fee || 0" /></label>
+        <label class="block">GrabFood<input #gr class="w-full" type="number" min="0" max="90" [value]="c.grabfood_fee || 0" /></label>
+        <label class="block">ShopeeFood<input #sf class="w-full" type="number" min="0" max="90" [value]="c.shopeefood_fee || 0" /></label>
+        <button class="w-full bg-emerald-700 p-3 text-white" (click)="put('fees', { gofood_fee: +gf.value, grabfood_fee: +gr.value, shopeefood_fee: +sf.value })">Simpan komisi</button>
+      }
       <h2 class="font-bold">Hak akses kasir</h2>
       @for (k of staff(); track k.uid) {
         <fieldset class="rounded border p-2">
