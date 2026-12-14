@@ -92,6 +92,8 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  private lastBody = '';
+  private requestId = '';
   channel = signal('');
   channelRef = '';
   message = signal('');
@@ -149,9 +151,15 @@ export class Pos implements OnInit, OnDestroy {
     const body = { items, payment_method, channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };
-    this.http.post<Order>('/api/pos/orders', body).subscribe({
+    const signature = JSON.stringify(body);
+    if (signature !== this.lastBody) {
+      this.lastBody = signature;
+      this.requestId = crypto.randomUUID().replaceAll('-', '');
+    }
+    this.http.post<Order>('/api/pos/orders', { ...body, request_id: this.requestId }).subscribe({
       next: (o) => {
         const change = payment_method === 'tunai' ? ` Kembalian Rp${(body.cash_received - o.total).toLocaleString('id-ID')}.` : '';
+        this.lastBody = '';
         this.message.set('Pesanan tersimpan.' + change);
         this.qty.set({});
         this.discount.set(0);

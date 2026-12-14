@@ -8,6 +8,8 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"github.com/gin-gonic/gin"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"kasirin-backend/internal/middleware"
 	"kasirin-backend/internal/models"
@@ -23,6 +25,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		Cash     int64  `json:"cash_received" binding:"min=0"`
 		Phone    string `json:"customer_phone" binding:"omitempty,number,min=8,max=15"`
 		Redeem   int64  `json:"redeem_points" binding:"min=0,max=1000000"`
+		Key      string `json:"request_id" binding:"omitempty,alphanum,max=40"`
 		Channel  string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
 		Ref      string `json:"channel_ref" binding:"max=40"`
 		Items    []struct {
@@ -46,9 +49,17 @@ func (h H) CreateWalkIn(c *gin.Context) {
 	cafeID := middleware.User(c).CafeID
 	db := h.FB.Store
 	ref := db.Collection(models.ColOrders).NewDoc()
+	if in.Key != "" {
+		ref = db.Collection(models.ColOrders).Doc(cafeID + in.Key)
+	}
 	var order models.Order
 
 	err := db.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
+		if snap, err := tx.Get(ref); err == nil {
+			return snap.DataTo(&order) // sudah tersimpan sebelumnya
+		} else if status.Code(err) != codes.NotFound {
+			return err
+		}
 		now := time.Now()
 		order = models.Order{ID: ref.ID, CafeID: cafeID, TableNumber: in.Table, PaymentMethod: in.Method,
 			PaymentStatus: "unpaid", Status: "menunggu_pembayaran", Source: "kasir", CreatedAt: now}
