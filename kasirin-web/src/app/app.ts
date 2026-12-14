@@ -54,7 +54,7 @@ export class App {
   open = signal(saved());
   links = [
     ['/owner/dashboard', 'Dashboard'], ['/owner/cafes', 'Cafe saya'], ['/owner/manage', 'Kelola toko'], ['/owner/subscription', 'Langganan'],
-    ['/owner/stock', 'Stok'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/finance', 'Keuangan'], ['/owner/customers', 'Pelanggan'],
+    ['/owner/stock', 'Stok'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/purchasing', 'Pembelian'], ['/owner/finance', 'Keuangan'], ['/owner/customers', 'Pelanggan'],
     ['/owner/settings', 'Pengaturan'], ['/owner/reports', 'Laporan'], ['/kasir/dashboard', 'Buka kasir'],
   ];
 
