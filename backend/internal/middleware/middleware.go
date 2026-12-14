@@ -36,6 +36,10 @@ func Auth(fb *firebase.Client) gin.HandlerFunc {
 			abort(c, http.StatusForbidden, "akun tidak aktif")
 			return
 		}
+		if claim, _ := tok.Claims["cafe_id"].(string); claim != u.CafeID {
+			abort(c, http.StatusUnauthorized, "cabang berubah, silakan login ulang")
+			return
+		}
 		c.Set("user", u)
 		c.Next()
 	}

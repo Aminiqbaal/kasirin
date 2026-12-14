@@ -7,6 +7,7 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
 @Component({
   template: `
     <main class="mx-auto max-w-md p-4">
+      @if (logo()) { <img [src]="logo()" alt="" class="mb-2 h-16" /> }
       <h1 class="text-2xl font-bold">{{ name() }} · {{ table() ? 'Meja ' + table() : 'Pesan online, ambil di tempat' }}</h1>
       <p class="text-red-600">{{ error() }}</p>
       @if (order(); as o) {
@@ -24,7 +25,8 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
         @for (m of menus(); track m.id) {
           <div class="border-b py-3">
             <div class="flex items-center justify-between">
-              <span>{{ m.name }}<br />Rp{{ m.price.toLocaleString('id-ID') }}</span>
+              @if (m.photo_url) { <img [src]="m.photo_url" alt="" class="mr-3 size-16 rounded object-cover" /> }
+              <span class="grow">{{ m.name }}<br />Rp{{ m.price.toLocaleString('id-ID') }}</span>
               <span class="flex items-center gap-3">
                 <button class="size-9 rounded border" (click)="add(m.id, -1)">−</button>
                 {{ qty()[m.id] || 0 }}
@@ -50,6 +52,7 @@ export class OrderPage implements OnInit, OnDestroy {
   private db = inject(Firestore);
   private stop?: Unsubscribe;
   name = signal('');
+  logo = signal('');
   buyer = '';
   contact = '';
   charges = signal('');
@@ -65,8 +68,8 @@ export class OrderPage implements OnInit, OnDestroy {
   private onError = (e: HttpErrorResponse) => { this.busy.set(false); this.error.set(e.error?.error ?? 'Gagal terhubung'); };
 
   ngOnInit() {
-    this.http.get<{ name: string; menus: MenuItem[]; service_percent: number; tax_percent: number }>(`/api/public/cafes/${this.cafe()}`).subscribe({
-      next: (r) => { this.name.set(r.name); if (r.service_percent || r.tax_percent) this.charges.set(`Belum termasuk layanan ${r.service_percent}% dan pajak ${r.tax_percent}%.`); this.menus.set(r.menus); }, error: this.onError,
+    this.http.get<{ logo_url: string; name: string; menus: MenuItem[]; service_percent: number; tax_percent: number }>(`/api/public/cafes/${this.cafe()}`).subscribe({
+      next: (r) => { this.name.set(r.name); this.logo.set(r.logo_url); if (r.service_percent || r.tax_percent) this.charges.set(`Belum termasuk layanan ${r.service_percent}% dan pajak ${r.tax_percent}%.`); this.menus.set(r.menus); }, error: this.onError,
     });
   }
 

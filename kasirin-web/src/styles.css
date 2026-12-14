@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* Warna merek kaSIrin: menggantikan aksen emerald yang dipakai tombol. */
+@theme {
+  --color-emerald-700: #0b6fb8;
+  --color-emerald-100: #e0f2fe;
+}
+body { color: #17233f; background: #fff; }

@@ -58,9 +58,10 @@ func (h H) RequestRenewal(c *gin.Context) {
 	var in struct {
 		PlanID    string `json:"plan_id" binding:"required"`
 		Reference string `json:"reference" binding:"required,min=4,max=100"`
+		Proof     string `json:"proof_url" binding:"required"`
 	}
-	if c.ShouldBindJSON(&in) != nil {
-		fail(c, http.StatusBadRequest, "pilih paket dan isi nomor referensi transfer")
+	if c.ShouldBindJSON(&in) != nil || !validImage(in.Proof, 300_000) {
+		fail(c, http.StatusBadRequest, "pilih paket, lampirkan bukti, dan isi nomor referensi transfer")
 		return
 	}
 	settings, err := h.paymentSettings(c)
@@ -94,7 +95,7 @@ func (h H) RequestRenewal(c *gin.Context) {
 		if len(pending) > 0 {
 			return errors.New("masih ada pembayaran yang menunggu verifikasi")
 		}
-		if err := tx.Create(ref, models.Subscription{ID: ref.ID, CafeID: cafeID, Plan: *plan, Note: in.Reference, Status: "pending", CreatedAt: time.Now()}); err != nil {
+		if err := tx.Create(ref, models.Subscription{ID: ref.ID, CafeID: cafeID, Plan: *plan, Note: in.Reference, ProofURL: in.Proof, Status: "pending", CreatedAt: time.Now()}); err != nil {
 			return err
 		}
 		if cafe.Status != models.CafeActive { // jangan membuka akses kafe yang disuspend

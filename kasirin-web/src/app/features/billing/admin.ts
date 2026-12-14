@@ -5,8 +5,8 @@ import { RouterLink } from '@angular/router';
 import { CafeStatus, PaymentSettings, Plan } from '../../core/models';
 
 interface Overview {
-  cafes: { id: string; name: string; status: CafeStatus; subscription_end_date: string }[];
-  pending: { id: string; cafe_id: string; plan: Plan; note: string }[];
+  cafes: { owner_uid: string; id: string; name: string; status: CafeStatus; subscription_end_date: string }[];
+  pending: { id: string; cafe_id: string; plan: Plan; note: string; proof_url: string }[];
   revenue: number;
   settings: PaymentSettings;
 }
@@ -22,6 +22,7 @@ interface Overview {
         <h2 class="font-bold">Menunggu verifikasi</h2>
         @for (p of d.pending; track p.id) {
           <p class="border-b py-2">{{ name(p.cafe_id) }} · {{ p.plan.name }} · Rp{{ p.plan.price.toLocaleString('id-ID') }} · Ref {{ p.note }}
+            @if (p.proof_url) { <img [src]="p.proof_url" alt="Bukti transfer" class="max-h-64" /> }
             <button class="ml-2 underline" (click)="send('post', 'subscriptions/' + p.id + '/approve')">Setujui</button>
             <button class="ml-2 underline" (click)="send('post', 'subscriptions/' + p.id + '/reject')">Tolak</button></p>
         } @empty { <p>Tidak ada.</p> }
@@ -31,6 +32,13 @@ interface Overview {
             <button class="ml-2 underline" (click)="send('put', 'cafes/' + c.id + '/status', { status: c.status === 'Suspended' ? 'Active' : 'Suspended' })">
               {{ c.status === 'Suspended' ? 'Aktifkan' : 'Suspend' }}</button></p>
         }
+        <h2 class="font-bold">Tambah cabang</h2>
+        <select #owner class="w-full rounded border p-2" aria-label="Owner">
+          @for (c of d.cafes; track c.id) { <option [value]="c.owner_uid">Owner dari {{ c.name }}</option> }
+        </select>
+        <input #branch class="w-full rounded border p-2" placeholder="Nama cabang baru" />
+        <select #plan class="w-full rounded border p-2" aria-label="Paket"><option value="monthly">Bulanan</option><option value="yearly">Tahunan</option></select>
+        <button class="w-full rounded border p-2" (click)="send('post', 'branches', { owner_uid: owner.value, cafe_name: branch.value, plan_id: plan.value }); branch.value = ''">Buat cabang</button>
       }
       <form [formGroup]="form" (ngSubmit)="save()" class="flex flex-col gap-2">
         <h2 class="font-bold">Rekening dan harga paket</h2>

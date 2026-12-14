@@ -3,6 +3,7 @@ package pdf
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"image"
 	"image/draw"
 	"image/jpeg"
@@ -20,6 +21,16 @@ import (
 
 // loadLogo hanya menerima URL Firebase Storage (mencegah SSRF) dan mengubahnya ke JPEG.
 func loadLogo(ctx context.Context, url string) []byte {
+	if b64, ok := strings.CutPrefix(url, "data:image/jpeg;base64,"); ok {
+		raw, err := base64.StdEncoding.DecodeString(b64)
+		if err != nil {
+			return nil
+		}
+		if _, _, err := image.DecodeConfig(bytes.NewReader(raw)); err != nil {
+			return nil
+		}
+		return raw
+	}
 	if !strings.HasPrefix(url, "https://firebasestorage.googleapis.com/") {
 		return nil
 	}

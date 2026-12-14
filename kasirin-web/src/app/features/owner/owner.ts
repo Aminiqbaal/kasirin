@@ -4,19 +4,26 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Firestore, Unsubscribe, collection, doc, onSnapshot, query, where } from '@angular/fire/firestore';
 import { RouterLink } from '@angular/router';
 import { toDataURL } from 'qrcode';
+import { compressImage } from '../../core/image';
+import { Branches } from '../branches/branches';
 import { AppUser, Cafe, CafeTable, MenuItem } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Branches],
   styles: `input, textarea { border: 1px solid #94a3b8; border-radius: .375rem; padding: .5rem; width: 100%; }
-    button { border: 1px solid #047857; border-radius: .375rem; padding: .4rem .8rem; }
+    button { border: 1px solid #0b6fb8; border-radius: .375rem; padding: .4rem .8rem; }
     button:disabled { opacity: .4; }`,
   template: `
     <main class="mx-auto max-w-2xl space-y-8 p-4">
       <header class="flex justify-between"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
         <nav class="flex gap-3 underline"><a routerLink="/owner/subscription">Langganan</a><a routerLink="/owner/stock">Stok</a><a routerLink="/owner/finance">Keuangan</a><a routerLink="/owner/customers">Pelanggan</a><a routerLink="/owner/settings">Pengaturan</a><a routerLink="/owner/reports">Laporan</a><a routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
       <p class="sticky top-0 bg-amber-100" role="status">{{ message() }}</p>
+
+      <app-branches />
+      <label class="block">Logo kafe (tampil di struk dan halaman pelanggan)
+        <input type="file" accept="image/*" (change)="upload($event, 'logo')" /></label>
+      @if (logo()) { <img [src]="logo()" alt="Logo kafe" class="h-20" /> }
 
       <form [formGroup]="profile" (ngSubmit)="saveProfile()" class="space-y-2">
         <h2 class="text-xl font-bold">Profil dan pembayaran</h2>
@@ -45,6 +52,8 @@ import { AuthService } from '../../core/services/auth.service';
         </form>
         @for (m of menus(); track m.id) {
           <p class="flex flex-wrap items-center gap-2 border-b py-2">
+            @if (m.photo_url) { <img [src]="m.photo_url" alt="" class="size-12 rounded object-cover" /> }
+            <label class="cursor-pointer underline">Foto<input type="file" accept="image/*" class="!hidden" (change)="upload($event, m)" /></label>
             <span class="grow">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</span>
             <input class="!w-32" [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
             <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
@@ -96,6 +105,7 @@ export class Owner implements OnInit, OnDestroy {
   private fb = inject(FormBuilder).nonNullable;
   private stops: Unsubscribe[] = [];
   message = signal('');
+  logo = signal('');
   menus = signal<MenuItem[]>([]);
   tables = signal<CafeTable[]>([]);
   staff = signal<AppUser[]>([]);
@@ -120,6 +130,7 @@ export class Owner implements OnInit, OnDestroy {
 
     this.stops = [
       onSnapshot(doc(this.db, 'cafes', cafe), (s) => {
+        this.logo.set((s.data() as Cafe).logo_url ?? '');
         if (this.profile.pristine) this.profile.patchValue(s.data() as Cafe);
       }, locked),
       list<MenuItem>('menus', (rows) => this.menus.set(rows)),
@@ -155,6 +166,19 @@ export class Owner implements OnInit, OnDestroy {
   }
 
   setSku(m: MenuItem, sku: string) { this.send('put', `menus/${m.id}`, { ...m, sku: sku.trim() }); }
+
+  async upload(e: Event, target: 'logo' | MenuItem) {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      if (target === 'logo') this.send('put', 'logo', { logo_url: await compressImage(file, 400, 190_000) });
+      else this.send('put', `menus/${target.id}`, { ...target, photo_url: await compressImage(file, 320, 55_000) });
+    } catch {
+      this.message.set('Gambar tidak bisa dipakai. Pilih foto JPG atau PNG lain.');
+    }
+  }
 
   toggle(m: MenuItem) { this.send('put', `menus/${m.id}`, { ...m, available: !m.available }); }
 
