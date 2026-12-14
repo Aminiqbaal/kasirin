@@ -22,8 +22,9 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
         </select>
         <div class="grid grid-cols-2 gap-2">
           @for (m of shown(); track m.id) {
-            <button class="rounded border p-3 text-left disabled:opacity-40" [disabled]="!m.available" (click)="add(m.id, 1)">
-              {{ m.name }}<br />Rp{{ m.price.toLocaleString('id-ID') }}
+            <button class="card overflow-hidden text-left" [disabled]="!m.available" (click)="add(m.id, 1)">
+              @if (m.photo_url) { <img [src]="m.photo_url" alt="" class="h-24 w-full object-cover" /> }
+              <span class="block p-3">{{ m.name }}<br /><span class="text-emerald-700">Rp{{ m.price.toLocaleString('id-ID') }}</span></span>
             </button>
           }
         </div>

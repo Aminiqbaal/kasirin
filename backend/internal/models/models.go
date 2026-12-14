@@ -129,6 +129,7 @@ type Menu struct {
 	Category  string `firestore:"category" json:"category"`
 	Price     int64  `firestore:"price" json:"price"`
 	PhotoURL  string `firestore:"photo_url" json:"photo_url"`
+	Description string `firestore:"description" json:"description"`
 	Available bool   `firestore:"available" json:"available"`
 	TrackStock bool   `firestore:"track_stock" json:"track_stock"`
 	Stock      int    `firestore:"stock" json:"stock"`

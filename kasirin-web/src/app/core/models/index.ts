@@ -89,6 +89,7 @@ export interface MenuItem {
   min_stock?: number;
   unit?: string;
   sku?: string;
+  description?: string;
 }
 
 export interface OrderItem {

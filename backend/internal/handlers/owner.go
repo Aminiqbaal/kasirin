@@ -66,6 +66,10 @@ func (h H) SaveMenu(c *gin.Context) {
 			return
 		}
 	}
+	if len([]rune(m.Description)) > 200 {
+		fail(c, http.StatusBadRequest, "deskripsi maksimal 200 huruf")
+		return
+	}
 	if !validImage(m.PhotoURL, 60_000) {
 		fail(c, http.StatusBadRequest, "foto menu tidak valid atau terlalu besar")
 		return

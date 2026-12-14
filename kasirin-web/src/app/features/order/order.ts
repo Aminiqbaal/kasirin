@@ -6,42 +6,58 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
 
 @Component({
   template: `
-    <main class="mx-auto max-w-md p-4">
-      @if (logo()) { <img [src]="logo()" alt="" class="mb-2 h-16" /> }
-      <h1 class="text-2xl font-bold">{{ name() }} · {{ table() ? 'Meja ' + table() : 'Pesan online, ambil di tempat' }}</h1>
-      <p class="text-red-600">{{ error() }}</p>
+    <main class="mx-auto max-w-md p-4 pb-8">
+      <section class="rounded-2xl bg-gradient-to-br from-navy via-royal to-teal-brand p-5 text-white">
+        @if (logo()) { <img [src]="logo()" alt="" class="mb-3 size-16 rounded-xl bg-white object-contain p-1" /> }
+        <h1 class="text-2xl font-extrabold">{{ name() }}</h1>
+        <p class="opacity-90">{{ table() ? 'Meja ' + table() : 'Pesan online, ambil di tempat' }}</p>
+      </section>
+      <p class="my-2 text-red-600" role="alert">{{ error() }}</p>
       @if (order(); as o) {
-        <p class="mt-4 text-lg">Status: {{ o.status.replace('_', ' ') }}</p>
-        <p>Total: Rp{{ o.total.toLocaleString('id-ID') }}</p>
-        @if (qr() && o.payment_status === 'unpaid') {
-          <img [src]="qr()" alt="QRIS pembayaran" class="w-full" />
-          <p>Setelah membayar, tunjukkan bukti ke kasir.</p>
-        }
+        <div class="card space-y-2 p-5 text-center">
+          <p class="text-sm text-slate-500">Status pesanan</p>
+          <p class="text-2xl font-extrabold capitalize text-emerald-700">{{ o.status.replace('_', ' ') }}</p>
+          <p class="text-lg font-bold">Total Rp{{ o.total.toLocaleString('id-ID') }}</p>
+          @if (qr() && o.payment_status === 'unpaid') {
+            <img [src]="qr()" alt="QRIS pembayaran" class="w-full" />
+            <p>Setelah membayar, tunjukkan bukti ke kasir.</p>
+          }
+        </div>
       } @else {
         @if (!table()) {
-          <input #who class="mb-2 w-full rounded border p-2" placeholder="Nama Anda" (input)="buyer = who.value" />
-          <input #hp class="mb-2 w-full rounded border p-2" type="tel" placeholder="Nomor HP" (input)="contact = hp.value" />
+          <input #who class="mb-2 w-full" placeholder="Nama Anda" (input)="buyer = who.value" />
+          <input #hp class="mb-2 w-full" type="tel" placeholder="Nomor HP" (input)="contact = hp.value" />
         }
         @for (m of menus(); track m.id) {
-          <div class="border-b py-3">
-            <div class="flex items-center justify-between">
-              @if (m.photo_url) { <img [src]="m.photo_url" alt="" class="mr-3 size-16 rounded object-cover" /> }
-              <span class="grow">{{ m.name }}<br />Rp{{ m.price.toLocaleString('id-ID') }}</span>
-              <span class="flex items-center gap-3">
-                <button class="size-9 rounded border" (click)="add(m.id, -1)">−</button>
-                {{ qty()[m.id] || 0 }}
-                <button class="size-9 rounded border" (click)="add(m.id, 1)">+</button>
-              </span>
+          <article class="mb-3 overflow-hidden">
+            @if (m.photo_url) { <img [src]="m.photo_url" [alt]="m.name" class="h-44 w-full object-cover" /> }
+            <div class="p-4">
+              <h2 class="!mt-0 text-lg font-bold">{{ m.name }}</h2>
+              @if (m.description) { <p class="text-sm text-slate-500">{{ m.description }}</p> }
+              <div class="mt-3 flex items-center justify-between">
+                <span class="font-extrabold text-emerald-700">Rp{{ m.price.toLocaleString('id-ID') }}</span>
+                <span class="flex items-center gap-3">
+                  @if (qty()[m.id]) {
+                    <button class="size-10 border" aria-label="Kurangi" (click)="add(m.id, -1)">−</button>
+                    <span class="font-bold">{{ qty()[m.id] }}</span>
+                  }
+                  <button class="size-10 bg-emerald-700 text-xl text-white" aria-label="Tambah" (click)="add(m.id, 1)">+</button>
+                </span>
+              </div>
+              @if (qty()[m.id]) {
+                <input #n class="mt-3 w-full" placeholder="Catatan, mis. tanpa gula" (input)="notes[m.id] = n.value" />
+              }
             </div>
-            @if (qty()[m.id]) {
-              <input #n class="mt-2 w-full rounded border p-2" placeholder="Catatan" (input)="notes[m.id] = n.value" />
-            }
+          </article>
+        }
+        @if (total()) {
+          <div class="card sticky bottom-3 space-y-2 p-4">
+            <p class="flex justify-between text-lg font-extrabold"><span>Subtotal</span><span>Rp{{ total().toLocaleString('id-ID') }}</span></p>
+            @if (charges()) { <p class="text-xs text-slate-500">{{ charges() }}</p> }
+            <button class="w-full bg-emerald-700 p-3 text-white" [disabled]="busy()" (click)="checkout('qris')">Bayar dengan QRIS</button>
+            <button class="w-full border p-3" [disabled]="busy()" (click)="checkout('tunai')">Bayar di kasir</button>
           </div>
         }
-        <p class="my-4 font-bold">Subtotal: Rp{{ total().toLocaleString('id-ID') }}</p>
-        @if (charges()) { <p class="mb-3 text-sm">{{ charges() }}</p> }
-        <button class="mb-2 w-full rounded bg-emerald-700 p-3 text-white" [disabled]="!total() || busy()" (click)="checkout('qris')">Bayar dengan QRIS</button>
-        <button class="w-full rounded border p-3" [disabled]="!total() || busy()" (click)="checkout('tunai')">Bayar di kasir</button>
       }
     </main>`,
 })

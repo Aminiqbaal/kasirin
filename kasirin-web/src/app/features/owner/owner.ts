@@ -11,14 +11,16 @@ import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink, Branches],
-  styles: `input, textarea { border: 1px solid #94a3b8; border-radius: .375rem; padding: .5rem; width: 100%; }
-    button { border: 1px solid #0b6fb8; border-radius: .375rem; padding: .4rem .8rem; }
-    button:disabled { opacity: .4; }`,
+  styles: `input:not([type=file]), textarea { width: 100%; }
+    form:not(.plain), section { background: #fff; border: 1px solid #e3ecf7; border-radius: 1rem; padding: 1rem; }
+    section form { border: 0; padding: 0; }
+    button { border: 1px solid #0b6fb8; padding: .45rem .9rem; color: #0b6fb8; }
+    form button { background: #0b6fb8; color: #fff; }`,
   template: `
     <main class="mx-auto max-w-2xl space-y-8 p-4">
-      <header class="flex justify-between"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
-        <nav class="flex gap-3 underline"><a routerLink="/owner/subscription">Langganan</a><a routerLink="/owner/stock">Stok</a><a routerLink="/owner/finance">Keuangan</a><a routerLink="/owner/customers">Pelanggan</a><a routerLink="/owner/settings">Pengaturan</a><a routerLink="/owner/reports">Laporan</a><a routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
-      <p class="sticky top-0 bg-amber-100" role="status">{{ message() }}</p>
+      <header class="space-y-3"><h1 class="text-2xl font-bold">Dashboard Owner</h1>
+        <nav class="flex w-full gap-2 overflow-x-auto pb-1"><a class="chip" routerLink="/owner/subscription">Langganan</a><a class="chip" routerLink="/owner/stock">Stok</a><a class="chip" routerLink="/owner/finance">Keuangan</a><a class="chip" routerLink="/owner/customers">Pelanggan</a><a class="chip" routerLink="/owner/settings">Pengaturan</a><a class="chip" routerLink="/owner/reports">Laporan</a><a class="chip" routerLink="/kasir/dashboard">Buka kasir</a></nav></header>
+      <p class="sticky top-0 rounded-lg bg-amber-100 px-3 empty:hidden" role="status">{{ message() }}</p>
 
       <app-branches />
       <label class="block">Logo kafe (tampil di struk dan halaman pelanggan)
@@ -43,22 +45,31 @@ import { AuthService } from '../../core/services/auth.service';
 
       <section class="space-y-2">
         <h2 class="text-xl font-bold">Menu</h2>
-        <form [formGroup]="menu" (ngSubmit)="addMenu()" class="flex flex-wrap gap-2">
+        <form [formGroup]="menu" (ngSubmit)="addMenu()" class="grid gap-2 sm:grid-cols-2">
           <input formControlName="name" placeholder="Nama menu" />
           <input formControlName="category" placeholder="Kategori" />
-          <input formControlName="sku" placeholder="Kode/barcode" />
           <input type="number" formControlName="price" placeholder="Harga" />
-          <button [disabled]="menu.invalid">Tambah menu</button>
+          <input formControlName="sku" placeholder="Kode/barcode" />
+          <textarea class="sm:col-span-2" formControlName="description" maxlength="200" placeholder="Deskripsi menu (maks. 200 huruf)"></textarea>
+          <label class="sm:col-span-2">Foto menu <input type="file" accept="image/*" (change)="upload($event, 'new')" /></label>
+          @if (photo()) { <img [src]="photo()" alt="Pratinjau foto" class="h-32 rounded-xl object-cover" /> }
+          <button class="sm:col-span-2" [disabled]="menu.invalid">Tambah menu</button>
         </form>
         @for (m of menus(); track m.id) {
-          <p class="flex flex-wrap items-center gap-2 border-b py-2">
-            @if (m.photo_url) { <img [src]="m.photo_url" alt="" class="size-12 rounded object-cover" /> }
-            <label class="cursor-pointer underline">Foto<input type="file" accept="image/*" class="!hidden" (change)="upload($event, m)" /></label>
-            <span class="grow">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</span>
-            <input class="!w-32" [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
-            <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
-            <button (click)="send('delete', 'menus/' + m.id)">Hapus</button>
-          </p>
+          <article class="flex gap-3 border p-3">
+            <label class="size-20 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-emerald-100 text-center text-xs">
+              @if (m.photo_url) { <img [src]="m.photo_url" [alt]="m.name" class="size-full object-cover" /> } @else { <span class="mt-7 block">+ Foto</span> }
+              <input type="file" accept="image/*" class="hidden" (change)="upload($event, m)" /></label>
+            <div class="min-w-0 grow space-y-2">
+              <p class="font-bold">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</p>
+              <textarea rows="2" maxlength="200" [value]="m.description || ''" placeholder="Deskripsi" aria-label="Deskripsi" (change)="setDescription(m, $any($event.target).value)"></textarea>
+              <input [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
+              <div class="flex gap-2">
+                <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
+                <button (click)="send('delete', 'menus/' + m.id)">Hapus</button>
+              </div>
+            </div>
+          </article>
         }
       </section>
 
@@ -106,6 +117,7 @@ export class Owner implements OnInit, OnDestroy {
   private stops: Unsubscribe[] = [];
   message = signal('');
   logo = signal('');
+  photo = signal('');
   menus = signal<MenuItem[]>([]);
   tables = signal<CafeTable[]>([]);
   staff = signal<AppUser[]>([]);
@@ -115,7 +127,7 @@ export class Owner implements OnInit, OnDestroy {
     name: ['', Validators.required], address: [''], receipt_footer: [''], qris_payload: [''], tax_percent: [0], service_percent: [0],
     bank: this.fb.group({ bank_name: [''], account_number: [''], account_name: [''] }),
   });
-  menu = this.fb.group({ name: ['', Validators.required], category: [''], sku: [''], price: [0, Validators.min(1)] });
+  menu = this.fb.group({ name: ['', Validators.required], category: [''], sku: [''], description: [''], price: [0, Validators.min(1)] });
   kasir = this.fb.group({
     name: ['', Validators.required], email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
@@ -162,18 +174,22 @@ export class Owner implements OnInit, OnDestroy {
   }
 
   addMenu() {
-    this.send('post', 'menus', { ...this.menu.getRawValue(), available: true }, () => this.menu.reset());
+    this.send('post', 'menus', { ...this.menu.getRawValue(), photo_url: this.photo(), available: true },
+      () => { this.menu.reset(); this.photo.set(''); });
   }
+
+  setDescription(m: MenuItem, description: string) { this.send('put', `menus/${m.id}`, { ...m, description: description.trim() }); }
 
   setSku(m: MenuItem, sku: string) { this.send('put', `menus/${m.id}`, { ...m, sku: sku.trim() }); }
 
-  async upload(e: Event, target: 'logo' | MenuItem) {
+  async upload(e: Event, target: 'logo' | 'new' | MenuItem) {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
     try {
       if (target === 'logo') this.send('put', 'logo', { logo_url: await compressImage(file, 400, 190_000) });
+      else if (target === 'new') this.photo.set(await compressImage(file, 320, 55_000));
       else this.send('put', `menus/${target.id}`, { ...target, photo_url: await compressImage(file, 320, 55_000) });
     } catch {
       this.message.set('Gambar tidak bisa dipakai. Pilih foto JPG atau PNG lain.');

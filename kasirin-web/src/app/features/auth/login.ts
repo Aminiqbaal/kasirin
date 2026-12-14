@@ -6,7 +6,7 @@ import { AuthService } from '../../core/services/auth.service';
 @Component({
   imports: [ReactiveFormsModule],
   template: `
-    <form [formGroup]="form" (ngSubmit)="submit()" class="mx-auto mt-4 flex max-w-sm flex-col gap-3 p-4">
+    <form [formGroup]="form" (ngSubmit)="submit()" class="card mx-auto mt-6 flex max-w-sm flex-col gap-3 border-t-4 !border-t-royal p-6">
       <img src="/logo.png" alt="kaSIrin, POS System by SItudio" class="mx-auto w-56" />
       <h1 class="text-center text-xl font-bold">Masuk ke akun Anda</h1>
       <input class="rounded border p-3" type="email" formControlName="email" placeholder="Email" />
