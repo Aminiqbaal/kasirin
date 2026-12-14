@@ -17,7 +17,7 @@ import { AuthService } from '../../core/services/auth.service';
     form button { background: #0b6fb8; color: #fff; }`,
   template: `
     <main class="mx-auto max-w-2xl space-y-8 p-4">
-      <header class="space-y-3"><h1 class="text-2xl font-bold">Dashboard Owner</h1></header>
+      <header class="space-y-3"><h1 class="text-2xl font-bold">Kelola toko</h1></header>
       <p class="sticky top-0 rounded-lg bg-amber-100 px-3 empty:hidden" role="status">{{ message() }}</p>
 
       <app-branches />

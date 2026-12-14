@@ -48,6 +48,8 @@ export interface Cafe {
   online_enabled?: boolean;
   kitchen_disabled?: boolean;
   receipt_width?: number;
+  wifi_ssid?: string;
+  wifi_password?: string;
   bank: BankAccount;
   qris_payload: string;
   status: CafeStatus;

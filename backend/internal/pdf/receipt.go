@@ -135,6 +135,13 @@ func Receipt(ctx context.Context, cafe models.Cafe, o models.Order, width float6
 			text("Tunai "+rupiah(o.CashReceived)+"  Kembali "+rupiah(o.CashReceived-o.Total), "", "L")
 		}
 		line()
+		if cafe.WifiSSID != "" {
+			text("WiFi: "+cafe.WifiSSID, "B", "C")
+			if cafe.WifiPassword != "" {
+				text("Password: "+cafe.WifiPassword, "", "C")
+			}
+			line()
+		}
 		text(cafe.ReceiptFooter, "", "C")
 		return p, p.GetY()
 	}

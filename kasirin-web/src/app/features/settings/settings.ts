@@ -25,6 +25,12 @@ import { AuthService } from '../../core/services/auth.service';
           (click)="put('settings', { online_enabled: online.checked, kitchen_disabled: !kitchen.checked, receipt_width: +width.value })">Simpan</button>
         @if (c.online_enabled) { <p class="break-all">Tautan toko: <a class="underline" [href]="storeUrl()">{{ storeUrl() }}</a></p> }
       }
+      @if (cafe(); as c) {
+        <h2 class="font-bold">WiFi pelanggan (dicetak di struk)</h2>
+        <input #ssid class="w-full" placeholder="Nama WiFi" maxlength="40" [value]="c.wifi_ssid || ''" />
+        <input #wpass class="w-full" placeholder="Password WiFi" maxlength="64" [value]="c.wifi_password || ''" />
+        <button class="w-full bg-emerald-700 p-3 text-white" (click)="put('wifi', { wifi_ssid: ssid.value, wifi_password: wpass.value })">Simpan WiFi</button>
+      }
       <h2 class="font-bold">Hak akses kasir</h2>
       @for (k of staff(); track k.uid) {
         <fieldset class="rounded border p-2">

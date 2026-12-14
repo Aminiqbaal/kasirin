@@ -74,6 +74,8 @@ type Cafe struct {
 	OnlineEnabled       bool        `firestore:"online_enabled" json:"online_enabled"`
 	KitchenDisabled     bool        `firestore:"kitchen_disabled" json:"kitchen_disabled"`
 	ReceiptWidth        int         `firestore:"receipt_width" json:"receipt_width"`
+	WifiSSID            string      `firestore:"wifi_ssid" json:"wifi_ssid"`
+	WifiPassword        string      `firestore:"wifi_password" json:"wifi_password"`
 	Bank                BankAccount `firestore:"bank" json:"bank"`
 	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
 	Status              CafeStatus  `firestore:"status" json:"status"`

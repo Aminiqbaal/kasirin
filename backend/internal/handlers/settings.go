@@ -48,3 +48,18 @@ func (h H) SaveAccess(c *gin.Context) {
 		done(c, err)
 	}
 }
+
+func (h H) SaveWifi(c *gin.Context) {
+	var in struct {
+		SSID     string `json:"wifi_ssid" binding:"max=40"`
+		Password string `json:"wifi_password" binding:"max=64"`
+	}
+	if c.ShouldBindJSON(&in) != nil {
+		fail(c, http.StatusBadRequest, "data WiFi tidak valid")
+		return
+	}
+	_, err := h.FB.Store.Collection(models.ColCafes).Doc(middleware.User(c).CafeID).Update(c, []firestore.Update{
+		{Path: "wifi_ssid", Value: in.SSID}, {Path: "wifi_password", Value: in.Password},
+	})
+	done(c, err)
+}
