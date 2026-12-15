@@ -35,8 +35,8 @@ interface Data { accounts: Record<string, string>; lines: Line[]; balance: Recor
         <h2 class="!mt-0 font-bold sm:col-span-2">Jurnal manual (mis. modal awal: debit Kas, kredit Modal)</h2>
         <label>Debit<select #d class="w-full">@for (a of codes(); track a) { <option [value]="a">{{ a }} {{ name(a) }}</option> }</select></label>
         <label>Kredit<select #k class="w-full">@for (a of codes(); track a) { <option [value]="a">{{ a }} {{ name(a) }}</option> }</select></label>
-        <input #amount type="number" min="1" placeholder="Jumlah (Rp)" /><input #note placeholder="Keterangan" />
-        <button class="bg-emerald-700 p-2 text-white sm:col-span-2" (click)="save(d.value, k.value, +amount.value, note.value, from.value, to.value)">Simpan jurnal</button>
+        <input #amount type="number" min="1" placeholder="Jumlah (Rp)" /><input #note placeholder="Keterangan" /><input #jd type="date" aria-label="Tanggal jurnal (kosong = hari ini)" class="sm:col-span-2" />
+        <button class="bg-emerald-700 p-2 text-white sm:col-span-2" (click)="save(d.value, k.value, +amount.value, note.value, from.value, to.value, jd.value)">Simpan jurnal</button>
       </form>
     </main>`,
 })
@@ -62,8 +62,8 @@ export class Books implements OnInit {
     });
   }
 
-  save(debit: string, credit: string, amount: number, note: string, from: string, to: string) {
-    this.http.post('/api/owner/journal', { debit, credit, amount, note }).subscribe({
+  save(debit: string, credit: string, amount: number, note: string, from: string, to: string, date: string) {
+    this.http.post('/api/owner/journal', { debit, credit, amount, note, date }).subscribe({
       next: () => this.load(from, to), error: () => this.message.set('Periksa akun, jumlah, dan keterangan.'),
     });
   }

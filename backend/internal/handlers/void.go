@@ -63,6 +63,13 @@ func (h H) VoidOrder(c *gin.Context) {
 			return errors.New("pesanan berutang tidak bisa direfund otomatis; catat pelunasan lalu koreksi lewat jurnal")
 		}
 		// Semua pembacaan harus selesai sebelum penulisan pertama.
+		at := o.CreatedAt
+		if o.PaidAt != nil {
+			at = *o.PaidAt
+		}
+		if h.periodClosed(c, u.CafeID, at.In(wibZone).Format("2006-01")) {
+			return errors.New("periode transaksi ini sudah ditutup; buka kembali periodenya untuk membatalkan")
+		}
 		freeTable := false
 		var table *firestore.DocumentRef
 		if o.TableNumber != "" {

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"sort"
 	"time"
@@ -36,20 +37,27 @@ func (h H) AddJournal(c *gin.Context) {
 		Credit string `json:"credit" binding:"required,nefield=Debit"`
 		Amount int64  `json:"amount" binding:"min=1"`
 		Note   string `json:"note" binding:"required,max=150"`
+		Date   string `json:"date" binding:"omitempty,datetime=2006-01-02"`
 	}
 	if c.ShouldBindJSON(&in) != nil || accounts[in.Debit] == "" || accounts[in.Credit] == "" {
 		fail(c, http.StatusBadRequest, "jurnal tidak valid")
 		return
 	}
+	at := time.Now()
+	if in.Date != "" {
+		d, _ := time.ParseInLocation("2006-01-02", in.Date, wibZone)
+		at = d.Add(12 * time.Hour)
+	}
+	if h.periodClosed(c, middleware.User(c).CafeID, at.In(wibZone).Format("2006-01")) {
+		fail(c, http.StatusConflict, "periode jurnal ini sudah ditutup")
+		return
+	}
 	_, err := h.FB.Store.Collection(colJournals).NewDoc().Create(c, journal{CafeID: middleware.User(c).CafeID,
-		Date: time.Now(), Note: in.Note, Debit: in.Debit, Credit: in.Credit, Amount: in.Amount})
+		Date: at, Note: in.Note, Debit: in.Debit, Credit: in.Credit, Amount: in.Amount})
 	done(c, err)
 }
 
-// Books menyusun jurnal otomatis dari transaksi yang ada, ditambah jurnal manual.
-func (h H) Books(c *gin.Context) {
-	cafeID := middleware.User(c).CafeID
-	from, to := c.Query("from"), c.Query("to")
+func (h H) journalData(c *gin.Context, cafeID string) ([]journal, error) {
 	get := func(col string) *firestoreDocs {
 		docs, err := h.FB.Store.Collection(col).Where("cafe_id", "==", cafeID).Documents(c).GetAll()
 		return &firestoreDocs{docs, err}
@@ -57,8 +65,7 @@ func (h H) Books(c *gin.Context) {
 	orders, entries, buys, manual := get(models.ColOrders), get(colFinance), get(colPO), get(colJournals)
 	costs, cerr := h.costMap(c, cafeID)
 	if orders.err != nil || entries.err != nil || buys.err != nil || manual.err != nil || cerr != nil {
-		fail(c, http.StatusInternalServerError, "gagal menyusun pembukuan")
-		return
+		return nil, errors.New("gagal menyusun pembukuan")
 	}
 	lines := decode[journal](manual.docs)
 	add := func(at time.Time, note, debit, credit string, amount int64) {
@@ -123,6 +130,22 @@ func (h H) Books(c *gin.Context) {
 		add(p.CreatedAt, "Penerimaan dari "+p.Supplier, "120", "201", p.Billed)
 	}
 
+	return lines, nil
+}
+
+// Books menyusun jurnal otomatis dari transaksi yang ada, ditambah jurnal manual.
+func (h H) Books(c *gin.Context) {
+	cafeID := middleware.User(c).CafeID
+	from, to := c.Query("from"), c.Query("to")
+	lines, jerr := h.journalData(c, cafeID)
+	if jerr != nil {
+		fail(c, http.StatusInternalServerError, jerr.Error())
+		return
+	}
+	if acct := c.Query("account"); acct != "" {
+		h.bankView(c, cafeID, acct, from, to, lines)
+		return
+	}
 	wib := time.FixedZone("WIB", 7*3600)
 	balance, period := map[string]int64{}, map[string]int64{}
 	shown := []journal{}
