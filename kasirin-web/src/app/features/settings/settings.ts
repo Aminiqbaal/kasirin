@@ -54,7 +54,7 @@ export class Settings implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   private stops: Unsubscribe[] = [];
-  permissions = [['diskon', 'Memberi diskon'], ['keuangan', 'Mencatat pemasukan/pengeluaran'], ['pindah', 'Pindah meja']];
+  permissions = [['diskon', 'Memberi diskon'], ['keuangan', 'Mencatat pemasukan/pengeluaran'], ['pindah', 'Pindah meja'], ['batal', 'Void dan refund']];
   cafe = signal<Cafe | null>(null);
   staff = signal<AppUser[]>([]);
   storeUrl = signal('');

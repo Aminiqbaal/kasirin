@@ -107,7 +107,14 @@ func (h H) BuyIngredient(c *gin.Context) {
 		item.UnitCost = (old*item.UnitCost + float64(in.Price)) / (old + float64(added))
 	}
 	item.ID, item.Stock = ref.ID, item.Stock+added
-	_, err := ref.Set(c, item)
+	batch := h.FB.Store.Batch()
+	batch.Set(ref, item)
+	if in.Price > 0 {
+		e := h.FB.Store.Collection(colFinance).NewDoc()
+		batch.Create(e, entry{ID: e.ID, CafeID: cafeID, Type: "pengeluaran", Category: "Pembelian bahan",
+			Amount: in.Price, Inventory: true, Note: item.Name, CreatedBy: middleware.User(c).UID, CreatedAt: time.Now()})
+	}
+	_, err := batch.Commit(c)
 	done(c, err)
 }
 

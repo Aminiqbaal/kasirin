@@ -37,7 +37,7 @@ func (h H) SaveSettings(c *gin.Context) {
 
 func (h H) SaveAccess(c *gin.Context) {
 	var in struct {
-		Denied []string `json:"denied" binding:"max=3,dive,oneof=diskon keuangan pindah"`
+		Denied []string `json:"denied" binding:"max=4,dive,oneof=diskon keuangan pindah batal"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
 		fail(c, http.StatusBadRequest, "hak akses tidak valid")

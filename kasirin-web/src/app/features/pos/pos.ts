@@ -6,6 +6,8 @@ import { toDataURL } from 'qrcode';
 import { Cafe, CafeTable, MenuItem, Order, PaymentMethod } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
+interface Held { label: string; qty: Record<string, number>; table: string; discount: number }
+
 const num = (e: Event) => Math.max(0, Math.floor(Number((e.target as HTMLInputElement).value) || 0));
 const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
 
@@ -31,6 +33,8 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
       </section>
       <section class="space-y-2">
         <h2 class="text-xl font-bold">Keranjang</h2>
+        <button class="border px-3 py-1" [disabled]="!cart().length" (click)="hold()">Tahan transaksi</button>
+        @for (h of held(); track $index) { <button class="chip mr-1" (click)="resume($index)">Lanjutkan {{ h.label }}</button> }
         @for (l of cart(); track l.menu.id) {
           <div class="flex items-center gap-2 border-b py-2">
             <span class="grow">{{ l.menu.name }}</span>
@@ -92,6 +96,8 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  held = signal<Held[]>([]);
+  private holdKey = '';
   private lastBody = '';
   private requestId = '';
   channel = signal('');
@@ -117,6 +123,8 @@ export class Pos implements OnInit, OnDestroy {
   async ngOnInit() {
     const cafeId = (await this.auth.claims())!.cafe_id;
     const mine = where('cafe_id', '==', cafeId);
+    this.holdKey = 'kasirin.hold.' + cafeId;
+    try { this.held.set(JSON.parse(localStorage.getItem(this.holdKey) ?? '[]')); } catch { this.held.set([]); }
     const cafe = (await getDoc(doc(this.db, 'cafes', cafeId))).data() as Cafe;
     this.rates.set({ service: cafe.service_percent ?? 0, tax: cafe.tax_percent ?? 0 });
     const locked = () => this.message.set('Data tidak bisa dibaca. Periksa status langganan.');
@@ -128,6 +136,28 @@ export class Pos implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() { this.stops.forEach((s) => s()); }
+
+  private saveHeld(list: Held[]) {
+    this.held.set(list);
+    try { localStorage.setItem(this.holdKey, JSON.stringify(list)); } catch { this.message.set('Tahanan tidak tersimpan di perangkat ini.'); }
+  }
+
+  hold() {
+    const label = (this.table() ? 'Meja ' + this.table() + ' ' : '') + new Date().toLocaleTimeString('id-ID');
+    this.saveHeld([...this.held(), { label, qty: this.qty(), table: this.table(), discount: this.discount() }]);
+    this.qty.set({});
+    this.discount.set(0);
+    this.table.set('');
+  }
+
+  resume(index: number) {
+    if (this.cart().length) { this.message.set('Selesaikan atau tahan keranjang saat ini dulu.'); return; }
+    const h = this.held()[index];
+    this.qty.set(h.qty);
+    this.table.set(h.table);
+    this.discount.set(h.discount);
+    this.saveHeld(this.held().filter((_, i) => i !== index));
+  }
 
   scan(e: Event) {
     const code = val(e).trim().toLowerCase();

@@ -116,7 +116,7 @@ export interface Order {
   items: OrderItem[];
   total: number;
   payment_method: PaymentMethod;
-  payment_status: 'unpaid' | 'paid';
+  payment_status: 'unpaid' | 'paid' | 'refunded';
   status: OrderStatus;
   source: 'qr' | 'kasir';
   created_at: Timestamp;
