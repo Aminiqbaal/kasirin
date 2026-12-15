@@ -23,6 +23,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/books/books').then((m) => m.Books) },
   { path: 'owner/opname', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/opname/opname').then((m) => m.Opname) },
+  { path: 'owner/promos', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/promos/promos').then((m) => m.Promos) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

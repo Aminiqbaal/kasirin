@@ -167,6 +167,7 @@ type Order struct {
 	Channel       string      `firestore:"channel" json:"channel"`
 	ChannelRef    string      `firestore:"channel_ref" json:"channel_ref"`
 	Commission    int64       `firestore:"commission" json:"commission"`
+	Promo         string      `firestore:"promo" json:"promo"`
 	Service       int64       `firestore:"service" json:"service"`
 	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit

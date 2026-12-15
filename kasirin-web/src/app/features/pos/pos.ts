@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { Firestore, Unsubscribe, collection, doc, getDoc, onSnapshot, query, where } from '@angular/fire/firestore';
 import { RouterLink } from '@angular/router';
 import { toDataURL } from 'qrcode';
@@ -58,6 +58,8 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
           <div class="flex gap-2"><input #name class="grow rounded border p-2" placeholder="Nama pelanggan baru" />
             <button class="rounded border px-3" (click)="register(name.value)">Daftarkan</button></div>
         }
+        <input #code class="w-full" placeholder="Kode voucher" [value]="voucher()" (change)="voucher.set(code.value)" />
+        @if (promo().discount) { <p class="text-emerald-700">{{ promo().name }}: −Rp{{ promo().discount.toLocaleString('id-ID') }}</p> }
         <p class="text-2xl font-bold">Total Rp{{ total().toLocaleString('id-ID') }}</p>
         <input class="w-full rounded border p-2" type="number" min="0" placeholder="Uang tunai diterima" [value]="cash() || ''" (input)="cash.set(num($event))" />
         @if (cash() >= total() && total() > 0) { <p>Kembalian Rp{{ (cash() - total()).toLocaleString('id-ID') }}</p> }
@@ -96,6 +98,23 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  voucher = signal('');
+  promo = signal({ discount: 0, name: '' });
+
+  constructor() {
+    // hitung ulang diskon setiap keranjang atau kode voucher berubah
+    effect((onCleanup) => {
+      const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty }));
+      const code = this.voucher().trim();
+      this.promo.set({ discount: 0, name: '' });
+      if (!items.length) return;
+      const request = this.http.post<{ discount: number; name: string }>('/api/pos/quote', { items, code }).subscribe({
+        next: (p) => { this.promo.set(p); this.message.set(''); },
+        error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Promo gagal dihitung.'),
+      });
+      onCleanup(() => request.unsubscribe());
+    });
+  }
   held = signal<Held[]>([]);
   private holdKey = '';
   private lastBody = '';
@@ -109,7 +128,7 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100));
+  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount));
   rates = signal({ service: 0, tax: 0 });
   total = computed(() => {
     const service = Math.floor((this.base() * this.rates().service) / 100);
@@ -178,7 +197,7 @@ export class Pos implements OnInit, OnDestroy {
     this.message.set('Menyimpan...');
     this.qr.set('');
     const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty }));
-    const body = { items, payment_method, channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
+    const body = { items, payment_method, voucher: this.voucher().trim(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };
     const signature = JSON.stringify(body);
@@ -195,6 +214,7 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.voucher.set('');
         this.channel.set('');
         this.channelRef = '';
         this.setPhone('');

@@ -26,6 +26,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		Phone    string `json:"customer_phone" binding:"omitempty,number,min=8,max=15"`
 		Redeem   int64  `json:"redeem_points" binding:"min=0,max=1000000"`
 		Key      string `json:"request_id" binding:"omitempty,alphanum,max=40"`
+		Voucher  string `json:"voucher" binding:"max=20"`
 		Channel  string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
 		Ref      string `json:"channel_ref" binding:"max=40"`
 		Items    []struct {
@@ -92,7 +93,12 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			}
 			order.CustomerPhone = in.Phone
 		}
-		discount := in.Discount + in.Redeem*pointValue
+		name, off, usePromo, err := h.promoTx(tx, cafeID, in.Voucher, order.Items, order.Total)
+		if err != nil {
+			return err
+		}
+		order.Promo = name
+		discount := in.Discount + off + in.Redeem*pointValue
 		if discount >= order.Total {
 			return errors.New("diskon melebihi total")
 		}
@@ -130,6 +136,9 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			if err := sale(); err != nil {
 				return err
 			}
+		}
+		if err := usePromo(); err != nil {
+			return err
 		}
 		if err := tx.Create(ref, order); err != nil {
 			return err

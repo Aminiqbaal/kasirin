@@ -46,6 +46,7 @@ func (h H) PublicMenu(c *gin.Context) {
 func (h H) CreateOrder(c *gin.Context) {
 	var in struct {
 		Table   string `json:"table" binding:"omitempty,alphanum,max=10"`
+		Voucher string `json:"voucher" binding:"max=20"`
 		Name    string `json:"customer_name" binding:"max=60"`
 		Contact string `json:"contact" binding:"max=30"`
 		Method string `json:"payment_method" binding:"required,oneof=qris tunai debit"`
@@ -94,8 +95,17 @@ func (h H) CreateOrder(c *gin.Context) {
 			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
 			o.Total += m.Price * int64(it.Qty)
 		}
+		name, off, usePromo, err := h.promoTx(tx, cafe.ID, in.Voucher, o.Items, o.Total)
+		if err != nil {
+			return err
+		}
+		o.Promo, o.Discount = name, off
+		o.Total -= off
 		applyCharges(&o, cafe)
 		if _, err := h.stockSale(tx, cafe.ID, ref.ID, o.Items, true); err != nil {
+			return err
+		}
+		if err := usePromo(); err != nil {
 			return err
 		}
 		if err := tx.Create(ref, o); err != nil {
@@ -107,7 +117,7 @@ func (h H) CreateOrder(c *gin.Context) {
 		return tx.Update(table, []firestore.Update{{Path: "status", Value: "menunggu_pembayaran"}, {Path: "current_order_id", Value: ref.ID}})
 	})
 	if err != nil {
-		fail(c, http.StatusConflict, "pesanan gagal, periksa meja dan menu")
+		fail(c, http.StatusConflict, "pesanan gagal, periksa meja, menu, dan voucher")
 		return
 	}
 	c.JSON(http.StatusCreated, gin.H{"id": ref.ID})

@@ -54,6 +54,7 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
           <div class="card sticky bottom-3 space-y-2 p-4">
             <p class="flex justify-between text-lg font-extrabold"><span>Subtotal</span><span>Rp{{ total().toLocaleString('id-ID') }}</span></p>
             @if (charges()) { <p class="text-xs text-slate-500">{{ charges() }}</p> }
+            <input #code class="w-full" placeholder="Kode voucher (opsional)" (input)="voucher = code.value" />
             <button class="w-full bg-emerald-700 p-3 text-white" [disabled]="busy()" (click)="checkout('qris')">Bayar dengan QRIS</button>
             <button class="w-full border p-3" [disabled]="busy()" (click)="checkout('tunai')">Bayar di kasir</button>
           </div>
@@ -70,6 +71,7 @@ export class OrderPage implements OnInit, OnDestroy {
   name = signal('');
   logo = signal('');
   buyer = '';
+  voucher = '';
   contact = '';
   charges = signal('');
   menus = signal<MenuItem[]>([]);
@@ -100,7 +102,7 @@ export class OrderPage implements OnInit, OnDestroy {
     this.error.set('');
     const items = Object.entries(this.qty()).filter(([, q]) => q > 0)
       .map(([menu_id, qty]) => ({ menu_id, qty, note: this.notes[menu_id] ?? '' }));
-    this.http.post<{ id: string }>(`/api/public/cafes/${this.cafe()}/orders`, { table: this.table() ?? '', customer_name: this.buyer, contact: this.contact, payment_method: method, items })
+    this.http.post<{ id: string }>(`/api/public/cafes/${this.cafe()}/orders`, { table: this.table() ?? '', customer_name: this.buyer, voucher: this.voucher.trim(), contact: this.contact, payment_method: method, items })
       .subscribe({ next: ({ id }) => this.watch(id, method), error: this.onError });
   }
 
