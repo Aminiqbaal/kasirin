@@ -175,6 +175,8 @@ type Order struct {
 	ChannelRef    string      `firestore:"channel_ref" json:"channel_ref"`
 	Commission    int64       `firestore:"commission" json:"commission"`
 	Promo         string      `firestore:"promo" json:"promo"`
+	Payments []Payment `firestore:"payments" json:"payments"`
+	Credit int64 `firestore:"credit" json:"credit"`
 	Service       int64       `firestore:"service" json:"service"`
 	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit
@@ -200,4 +202,10 @@ type Variant struct {
 type BundleItem struct {
 	MenuID string `firestore:"menu_id" json:"menu_id"`
 	Qty    int    `firestore:"qty" json:"qty"`
+}
+
+// Payment: satu bagian dari pembayaran terbagi (tunai, debit, qris, atau hutang).
+type Payment struct {
+	Method string `firestore:"method" json:"method" binding:"oneof=tunai debit qris hutang"`
+	Amount int64  `firestore:"amount" json:"amount"`
 }

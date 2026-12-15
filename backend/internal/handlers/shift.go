@@ -41,6 +41,7 @@ type entry struct {
 	Amount    int64     `firestore:"amount" json:"amount"`
 	Cash      bool      `firestore:"cash" json:"cash"`
 	Inventory bool      `firestore:"inventory" json:"inventory"`
+	Receivable bool `firestore:"receivable" json:"receivable"`
 	Note      string    `firestore:"note" json:"note"`
 	CreatedBy string    `firestore:"created_by" json:"created_by"`
 	CreatedAt time.Time `firestore:"created_at" json:"created_at"`
@@ -139,8 +140,8 @@ func (h H) CloseShift(c *gin.Context) {
 		}
 		expected := s.Opening
 		for _, o := range decode[models.Order](orders) {
-			if o.PaymentMethod == "tunai" && o.PaymentStatus == "paid" && o.PaidAt != nil && !o.PaidAt.Before(s.OpenedAt) {
-				expected += o.Total
+			if cashOf(o) > 0 && o.PaymentStatus == "paid" && o.PaidAt != nil && !o.PaidAt.Before(s.OpenedAt) {
+				expected += cashOf(o)
 			}
 		}
 		for _, e := range decode[entry](entries) {
@@ -206,12 +207,13 @@ func (h H) CashFlow(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "gagal memuat harga modal")
 		return
 	}
-	var sales, income, expense, tax, cogs, inventory, commission int64
+	var sales, income, expense, tax, cogs, inventory, commission, credit, receipts int64
 	for _, o := range decode[models.Order](orders) {
 		if o.PaymentStatus == "paid" && o.Status != "batal" && o.PaidAt != nil && inRange(*o.PaidAt) {
 			sales += o.Total
 			tax += o.Tax
 			commission += o.Commission
+			credit += o.Credit
 			for _, it := range o.Items {
 				cogs += costs[it.MenuID] * int64(it.Qty)
 			}
@@ -230,10 +232,13 @@ func (h H) CashFlow(c *gin.Context) {
 			}
 		} else {
 			income += e.Amount
+			if e.Receivable {
+				receipts += e.Amount
+			}
 		}
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].CreatedAt.After(entries[j].CreatedAt) })
 	c.JSON(http.StatusOK, gin.H{"sales": sales, "income": income, "expense": expense,
-		"net": sales - commission + income - expense, "commission": commission, "tax": tax, "cogs": cogs,
-		"profit": sales - tax - cogs - commission + income - (expense - inventory), "entries": entries})
+		"net": sales - credit - commission + income - expense, "commission": commission, "tax": tax, "cogs": cogs,
+		"profit": sales - tax - cogs - commission + (income - receipts) - (expense - inventory), "entries": entries})
 }

@@ -37,6 +37,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/insights/insights').then((m) => m.Insights) },
   { path: 'owner/integrations', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/integrations/integrations').then((m) => m.Integrations) },
+  { path: 'kasir/piutang', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
+    loadComponent: () => import('./features/debts/debts').then((m) => m.Debts) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

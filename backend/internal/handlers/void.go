@@ -59,6 +59,9 @@ func (h H) VoidOrder(c *gin.Context) {
 		if o.Status == "batal" {
 			return errors.New("pesanan sudah dibatalkan")
 		}
+		if o.Credit > 0 {
+			return errors.New("pesanan berutang tidak bisa direfund otomatis; catat pelunasan lalu koreksi lewat jurnal")
+		}
 		// Semua pembacaan harus selesai sebelum penulisan pertama.
 		freeTable := false
 		var table *firestore.DocumentRef

@@ -28,6 +28,7 @@ type customer struct {
 	Points     int64     `firestore:"points" json:"points"`
 	TotalSpent int64     `firestore:"total_spent" json:"total_spent"`
 	Visits     int       `firestore:"visits" json:"visits"`
+	Debt       int64     `firestore:"debt" json:"debt"`
 	CreatedAt  time.Time `firestore:"created_at" json:"created_at"`
 }
 

@@ -16,7 +16,7 @@ const colJournals = "journals"
 
 // Bagan akun. Digit pertama: 1 aset, 2 kewajiban, 3 modal, 4 pendapatan, 5/6 beban.
 var accounts = map[string]string{
-	"101": "Kas", "102": "Bank", "103": "Piutang ojek online", "120": "Persediaan",
+	"101": "Kas", "102": "Bank", "103": "Piutang ojek online", "104": "Piutang pelanggan", "120": "Persediaan",
 	"201": "Hutang supplier", "211": "Utang pajak", "301": "Modal", "401": "Penjualan",
 	"402": "Pendapatan lain", "501": "Harga pokok penjualan", "601": "Beban operasional", "602": "Beban komisi",
 }
@@ -80,8 +80,19 @@ func (h H) Books(c *gin.Context) {
 		note, at := "Penjualan "+o.ID, *o.PaidAt
 		net := o.Total - o.Commission
 		tax := min(o.Tax, net)
-		add(at, note, money, "211", tax)
-		add(at, note, money, "401", net-tax)
+		if o.PaymentMethod == "split" {
+			for _, p := range o.Payments {
+				acct := map[string]string{"tunai": "101", "hutang": "104"}[p.Method]
+				if acct == "" {
+					acct = "102"
+				}
+				add(at, note, acct, "401", p.Amount)
+			}
+			add(at, note+" (pajak)", "401", "211", tax)
+		} else {
+			add(at, note, money, "211", tax)
+			add(at, note, money, "401", net-tax)
+		}
 		add(at, note+" (komisi)", "602", "401", o.Commission)
 		var cost int64
 		for _, it := range o.Items {
@@ -96,6 +107,8 @@ func (h H) Books(c *gin.Context) {
 		}
 		note := e.Category + " " + e.Note
 		switch {
+		case e.Receivable:
+			add(e.CreatedAt, note, money, "104", e.Amount)
 		case e.Type == "pemasukan":
 			add(e.CreatedAt, note, money, "402", e.Amount)
 		case e.Category == "Pembayaran supplier":

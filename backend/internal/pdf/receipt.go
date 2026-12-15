@@ -131,6 +131,9 @@ func Receipt(ctx context.Context, cafe models.Cafe, o models.Order, width float6
 			status = "LUNAS"
 		}
 		text("Bayar: "+strings.ToUpper(o.PaymentMethod)+" ("+status+")", "", "L")
+		for _, p := range o.Payments {
+			text("  "+strings.ToUpper(p.Method)+" "+rupiah(p.Amount), "", "L")
+		}
 		if o.CashReceived > 0 {
 			text("Tunai "+rupiah(o.CashReceived)+"  Kembali "+rupiah(o.CashReceived-o.Total), "", "L")
 		}

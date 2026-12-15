@@ -62,7 +62,7 @@ func (h H) Dashboard(c *gin.Context) {
 	paid := func(o models.Order, from time.Time) bool {
 		return o.PaymentStatus == "paid" && o.Status != "batal" && o.PaidAt != nil && !o.PaidAt.Before(from)
 	}
-	var sales, previous, count, tax, cogs, commission, income, expense, inventory int64
+	var sales, previous, count, tax, cogs, commission, income, expense, inventory, receipts, credit int64
 	series := make([]int64, days)
 	items, methods := map[string]int64{}, map[string]int64{}
 	recent := []models.Order{}
@@ -78,7 +78,14 @@ func (h H) Dashboard(c *gin.Context) {
 		count++
 		tax += o.Tax
 		commission += o.Commission
-		methods[o.PaymentMethod] += o.Total
+		credit += o.Credit
+		if o.PaymentMethod == "split" {
+			for _, p := range o.Payments {
+				methods[p.Method] += p.Amount
+			}
+		} else {
+			methods[o.PaymentMethod] += o.Total
+		}
 		if i := int(o.PaidAt.Sub(start).Hours() / 24); i >= 0 && i < days {
 			series[i] += o.Total
 		}
@@ -96,6 +103,9 @@ func (h H) Dashboard(c *gin.Context) {
 		}
 		if e.Type != "pengeluaran" {
 			income += e.Amount
+			if e.Receivable {
+				receipts += e.Amount
+			}
 			continue
 		}
 		expense += e.Amount
@@ -143,8 +153,8 @@ func (h H) Dashboard(c *gin.Context) {
 	gross := sales - tax - cogs
 	c.JSON(http.StatusOK, gin.H{
 		"sales": sales, "previous": previous, "count": count, "gross": gross,
-		"net":      gross - commission + income - (expense - inventory),
-		"cash_in":  sales - commission + income,
+		"net":      gross - commission + (income - receipts) - (expense - inventory),
+		"cash_in":  sales - credit - commission + income,
 		"cash_out": expense,
 		"labels":   labels, "series": series,
 		"best": top(items, 5), "methods": top(methods, 5), "customers": top(spend, 5), "branches": top(branches, 20),

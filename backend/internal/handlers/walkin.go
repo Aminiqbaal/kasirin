@@ -20,13 +20,14 @@ import (
 func (h H) CreateWalkIn(c *gin.Context) {
 	var in struct {
 		Table    string `json:"table" binding:"omitempty,alphanum,max=10"`
-		Method   string `json:"payment_method" binding:"required,oneof=qris tunai debit online"`
+		Method   string `json:"payment_method" binding:"required,oneof=qris tunai debit online split"`
 		Discount int64  `json:"discount" binding:"min=0"`
 		Cash     int64  `json:"cash_received" binding:"min=0"`
 		Phone    string `json:"customer_phone" binding:"omitempty,number,min=8,max=15"`
 		Redeem   int64  `json:"redeem_points" binding:"min=0,max=1000000"`
 		Key      string `json:"request_id" binding:"omitempty,alphanum,max=40"`
 		Voucher  string `json:"voucher" binding:"max=20"`
+		Payments []models.Payment `json:"payments" binding:"omitempty,max=4,dive"`
 		Channel  string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
 		Ref      string `json:"channel_ref" binding:"max=40"`
 		Items    []struct {
@@ -118,6 +119,13 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			fee := map[string]int64{"gofood": cafe.GofoodFee, "grabfood": cafe.GrabfoodFee, "shopeefood": cafe.ShopeefoodFee}[in.Channel]
 			order.Channel, order.ChannelRef, order.Commission = in.Channel, in.Ref, order.Total*fee/100
 		}
+		if in.Method == "split" {
+			credit, err := validateSplit(order.Total, in.Payments, in.Phone != "")
+			if err != nil {
+				return err
+			}
+			order.Payments, order.Credit = in.Payments, credit
+		}
 		tableStatus := "menunggu_pembayaran"
 		if in.Method != "qris" {
 			if in.Method == "tunai" {
@@ -141,6 +149,11 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				}
 			}
 			if err := sale(); err != nil {
+				return err
+			}
+		}
+		if order.Credit > 0 {
+			if err := tx.Update(h.customerRef(cafeID, in.Phone), []firestore.Update{{Path: "debt", Value: firestore.Increment(order.Credit)}}); err != nil {
 				return err
 			}
 		}

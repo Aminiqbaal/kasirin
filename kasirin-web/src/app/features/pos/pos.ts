@@ -69,6 +69,17 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
         <p class="text-2xl font-bold">Total Rp{{ total().toLocaleString('id-ID') }}</p>
         <input class="w-full rounded border p-2" type="number" min="0" placeholder="Uang tunai diterima" [value]="cash() || ''" (input)="cash.set(num($event))" />
         @if (cash() >= total() && total() > 0) { <p>Kembalian Rp{{ (cash() - total()).toLocaleString('id-ID') }}</p> }
+        <details class="card p-3">
+          <summary class="cursor-pointer font-semibold">Pembayaran terbagi</summary>
+          @for (m of methods; track m) {
+            @if (m !== 'hutang' || member()) {
+              <label class="mt-2 flex items-center justify-between gap-2">{{ m }}<input class="w-36" type="number" min="0" [value]="parts()[m] || ''" (input)="setPart(m, num($event))" /></label>
+            }
+          }
+          <p class="mt-2" [class.text-red-600]="remaining() !== 0">Sisa: Rp{{ remaining().toLocaleString('id-ID') }}</p>
+          <p class="text-xs text-slate-500">Pastikan bagian QRIS sudah masuk sebelum menyimpan.</p>
+          <button class="mt-2 w-full border p-2" [disabled]="!ready() || remaining() !== 0 || partList().length < 2" (click)="pay('split')">Simpan pembayaran terbagi</button>
+        </details>
         <select class="w-full" aria-label="Jenis pesanan" (change)="channel.set(val($event))">
           <option value="" [selected]="!channel()">Makan di tempat / bungkus</option>
           <option value="gofood">GoFood</option><option value="grabfood">GrabFood</option><option value="shopeefood">ShopeeFood</option>
@@ -104,6 +115,11 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  methods = ['tunai', 'debit', 'qris', 'hutang'];
+  parts = signal<Record<string, number>>({});
+  partList = computed(() => Object.entries(this.parts()).filter(([, a]) => a > 0).map(([method, amount]) => ({ method, amount })));
+  remaining = computed(() => this.total() - this.partList().reduce((s, p) => s + p.amount, 0));
+  setPart(method: string, amount: number) { this.parts.update((p) => ({ ...p, [method]: amount })); }
   chosen = signal<Record<string, string>>({});
   pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
   delta = (m: MenuItem) => m.variants?.find((v) => v.name === this.chosen()[m.id])?.price_delta ?? 0;
@@ -145,7 +161,7 @@ export class Pos implements OnInit, OnDestroy {
   });
   phone_ = signal('');
   redeem = signal(0);
-  member = signal<{ name: string; points: number } | null>(null);
+  member = signal<{ name: string; points: number; debt?: number } | null>(null);
   ready = computed(() => this.total() > 0 && !this.busy());
 
   async ngOnInit() {
@@ -208,7 +224,7 @@ export class Pos implements OnInit, OnDestroy {
     const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '' }));
     const body = { items, payment_method, voucher: this.voucher().trim(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
-      customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };
+      customer_phone: this.member() ? this.phone_() : '', payments: payment_method === 'split' ? this.partList() : [], redeem_points: this.redeem() };
     const signature = JSON.stringify(body);
     if (signature !== this.lastBody) {
       this.lastBody = signature;
@@ -223,6 +239,7 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.parts.set({});
         this.voucher.set('');
         this.channel.set('');
         this.channelRef = '';
@@ -243,8 +260,8 @@ export class Pos implements OnInit, OnDestroy {
   findMember() {
     const phone = this.phone_();
     if (!phone) return;
-    this.http.get<{ name: string; points: number }>(`/api/pos/customers/${phone}`).subscribe({
-      next: (c) => { if (phone === this.phone_()) this.member.set(c); this.message.set(''); },
+    this.http.get<{ name: string; points: number; debt?: number }>(`/api/pos/customers/${phone}`).subscribe({
+      next: (c) => { if (phone === this.phone_()) this.member.set(c); this.message.set(c.debt ? `Piutang member: Rp${c.debt.toLocaleString('id-ID')}` : ''); },
       error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal mencari.'),
     });
   }

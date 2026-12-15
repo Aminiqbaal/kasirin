@@ -4,7 +4,7 @@ export type Role = 'superadmin' | 'owner' | 'kasir';
 export type CafeStatus = 'Active' | 'Pending Payment' | 'Suspended' | 'Expired';
 export type TableStatus = 'kosong' | 'menunggu_pembayaran' | 'terisi' | 'selesai';
 export type OrderStatus = 'menunggu_pembayaran' | 'diproses' | 'selesai' | 'batal';
-export type PaymentMethod = 'qris' | 'tunai' | 'debit' | 'online';
+export type PaymentMethod = 'qris' | 'tunai' | 'debit' | 'online' | 'split';
 
 export interface BankAccount {
   bank_name: string;
