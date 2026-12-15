@@ -116,6 +116,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.PUT("/payroll/profile/:uid", h.SaveProfile)
 	owner.POST("/payroll/run", h.RunPayroll)
 	owner.POST("/payroll/pay/:id", h.PaySlip)
+	owner.GET("/insights", h.Insights)
 	owner.GET("/costs", h.ListCosts)
 	owner.PUT("/costs/:id", h.SaveCost)
 	owner.GET("/finance", h.CashFlow)
