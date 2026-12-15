@@ -49,6 +49,9 @@ export interface Cafe {
   kitchen_disabled?: boolean;
   receipt_width?: number;
   wifi_ssid?: string;
+  work_start?: string;
+  work_end?: string;
+  radius?: number;
   wifi_password?: string;
   gofood_fee?: number;
   grabfood_fee?: number;

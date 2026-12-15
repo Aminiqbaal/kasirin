@@ -79,6 +79,11 @@ type Cafe struct {
 	GofoodFee           int64       `firestore:"gofood_fee" json:"gofood_fee"`
 	GrabfoodFee         int64       `firestore:"grabfood_fee" json:"grabfood_fee"`
 	ShopeefoodFee       int64       `firestore:"shopeefood_fee" json:"shopeefood_fee"`
+	Lat                 float64     `firestore:"lat" json:"lat"`
+	Lng                 float64     `firestore:"lng" json:"lng"`
+	Radius              int         `firestore:"radius" json:"radius"`
+	WorkStart           string      `firestore:"work_start" json:"work_start"`
+	WorkEnd             string      `firestore:"work_end" json:"work_end"`
 	Bank                BankAccount `firestore:"bank" json:"bank"`
 	QRISPayload         string      `firestore:"qris_payload" json:"qris_payload"`
 	Status              CafeStatus  `firestore:"status" json:"status"`

@@ -25,6 +25,11 @@ export class AuthService {
     return { role: result.claims['role'] as Role, cafe_id: (result.claims['cafe_id'] as string) ?? '' };
   }
 
+  async currentUid(): Promise<string | null> {
+    await this.auth.authStateReady();
+    return this.auth.currentUser?.uid ?? null;
+  }
+
   logout = () => signOut(this.auth);
 }
 
