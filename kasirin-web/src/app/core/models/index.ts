@@ -98,6 +98,8 @@ export interface MenuItem {
   unit?: string;
   sku?: string;
   description?: string;
+  variants?: { name: string; price_delta: number }[];
+  bundle?: { menu_id: string; qty: number }[];
 }
 
 export interface OrderItem {

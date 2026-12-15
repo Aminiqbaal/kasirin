@@ -146,6 +146,8 @@ type Menu struct {
 	MinStock   int    `firestore:"min_stock" json:"min_stock"`
 	Unit       string `firestore:"unit" json:"unit"`
 	SKU        string `firestore:"sku" json:"sku"`
+	Variants []Variant `firestore:"variants" json:"variants"`
+	Bundle []BundleItem `firestore:"bundle" json:"bundle"`
 }
 
 type OrderItem struct {
@@ -186,4 +188,16 @@ type Order struct {
 // AuditFields dipakai middleware audit tanpa membuat paket saling bergantung.
 func (u User) AuditFields() (string, string, string, string) {
 	return u.UID, u.Name, string(u.Role), u.CafeID
+}
+
+// Variant mengubah harga menu (mis. Large +5000). Stok dan resep tidak berubah.
+type Variant struct {
+	Name  string `firestore:"name" json:"name"`
+	Delta int64  `firestore:"price_delta" json:"price_delta"`
+}
+
+// BundleItem: isi sebuah paket. Menjual paket mengurangi stok komponennya.
+type BundleItem struct {
+	MenuID string `firestore:"menu_id" json:"menu_id"`
+	Qty    int    `firestore:"qty" json:"qty"`
 }

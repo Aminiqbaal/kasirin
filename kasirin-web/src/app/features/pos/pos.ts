@@ -37,7 +37,13 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
         @for (h of held(); track $index) { <button class="chip mr-1" (click)="resume($index)">Lanjutkan {{ h.label }}</button> }
         @for (l of cart(); track l.menu.id) {
           <div class="flex items-center gap-2 border-b py-2">
-            <span class="grow">{{ l.menu.name }}</span>
+            <span class="grow">{{ l.menu.name }}
+              @if (l.menu.variants?.length) {
+                <select class="ml-2" aria-label="Varian" (change)="pick(l.menu.id, $any($event.target).value)">
+                  <option value="">Standar</option>
+                  @for (v of l.menu.variants; track v.name) { <option [value]="v.name" [selected]="chosen()[l.menu.id] === v.name">{{ v.name }}</option> }
+                </select>
+              }</span>
             <button class="size-9 rounded border" (click)="add(l.menu.id, -1)">−</button>{{ l.qty }}
             <button class="size-9 rounded border" (click)="add(l.menu.id, 1)">+</button>
           </div>
@@ -98,13 +104,16 @@ export class Pos implements OnInit, OnDestroy {
   discount = signal(0);
   cash = signal(0);
   busy = signal(false);
+  chosen = signal<Record<string, string>>({});
+  pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
+  delta = (m: MenuItem) => m.variants?.find((v) => v.name === this.chosen()[m.id])?.price_delta ?? 0;
   voucher = signal('');
   promo = signal({ discount: 0, name: '' });
 
   constructor() {
     // hitung ulang diskon setiap keranjang atau kode voucher berubah
     effect((onCleanup) => {
-      const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty }));
+      const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty, variant: this.chosen()[menu_id] ?? '' }));
       const code = this.voucher().trim();
       this.promo.set({ discount: 0, name: '' });
       if (!items.length) return;
@@ -128,7 +137,7 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + l.menu.price * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount));
+  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount));
   rates = signal({ service: 0, tax: 0 });
   total = computed(() => {
     const service = Math.floor((this.base() * this.rates().service) / 100);
@@ -196,7 +205,7 @@ export class Pos implements OnInit, OnDestroy {
     this.busy.set(true);
     this.message.set('Menyimpan...');
     this.qr.set('');
-    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty }));
+    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '' }));
     const body = { items, payment_method, voucher: this.voucher().trim(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', redeem_points: this.redeem() };

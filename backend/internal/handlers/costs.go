@@ -29,6 +29,9 @@ func (h H) costMap(c *gin.Context, cafeID string) (map[string]int64, error) {
 	if err == nil {
 		err = h.recipeCosts(c, cafeID, costs)
 	}
+	if err == nil {
+		err = h.bundleCosts(c, cafeID, costs)
+	}
 	return costs, err
 }
 

@@ -53,6 +53,7 @@ func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []
 	for _, it := range items {
 		qty[it.MenuID] += it.Qty
 	}
+	_ = h.expandBundles(tx, qty)
 	var writes []func() error
 	for id, n := range qty {
 		ref := h.FB.Store.Collection(models.ColMenus).Doc(id)

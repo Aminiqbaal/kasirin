@@ -61,6 +61,8 @@ import { AuthService } from '../../core/services/auth.service';
             <div class="min-w-0 grow space-y-2">
               <p class="font-bold">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</p>
               <textarea rows="2" maxlength="200" [value]="m.description || ''" placeholder="Deskripsi" aria-label="Deskripsi" (change)="setDescription(m, $any($event.target).value)"></textarea>
+              <input [value]="variantText(m)" (change)="setVariants(m, $any($event.target).value)" placeholder="Varian: Large:5000, Small:-2000" aria-label="Varian" />
+              <input [value]="bundleText(m)" (change)="setBundle(m, $any($event.target).value)" placeholder="Isi paket: Kopi Susu x2, Roti Bakar x1" aria-label="Isi paket" />
               <input [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
               <div class="flex gap-2">
                 <button (click)="toggle(m)">{{ m.available ? 'Tersedia' : 'Habis' }}</button>
@@ -177,6 +179,29 @@ export class Owner implements OnInit, OnDestroy {
   }
 
   setDescription(m: MenuItem, description: string) { this.send('put', `menus/${m.id}`, { ...m, description: description.trim() }); }
+
+  variantText = (m: MenuItem) => (m.variants ?? []).map((v) => `${v.name}:${v.price_delta}`).join(', ');
+
+  bundleText = (m: MenuItem) => (m.bundle ?? []).map((b) => `${this.menus().find((x) => x.id === b.menu_id)?.name ?? '?'} x${b.qty}`).join(', ');
+
+  setVariants(m: MenuItem, text: string) {
+    const variants = text.split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
+      const [name, delta] = p.split(':');
+      return { name: name.trim(), price_delta: Math.round(Number(delta) || 0) };
+    });
+    this.send('put', `menus/${m.id}`, { ...m, variants });
+  }
+
+  setBundle(m: MenuItem, text: string) {
+    const bundle: { menu_id: string; qty: number }[] = [];
+    for (const part of text.split(',').map((p) => p.trim()).filter(Boolean)) {
+      const match = /^(.*?)\s*x\s*(\d+)$/i.exec(part);
+      const found = this.menus().find((x) => x.name.toLowerCase() === (match?.[1] ?? part).trim().toLowerCase());
+      if (!found) { this.message.set(`Menu "${part}" tidak ditemukan.`); return; }
+      bundle.push({ menu_id: found.id, qty: Number(match?.[2] ?? 1) });
+    }
+    this.send('put', `menus/${m.id}`, { ...m, bundle });
+  }
 
   setSku(m: MenuItem, sku: string) { this.send('put', `menus/${m.id}`, { ...m, sku: sku.trim() }); }
 

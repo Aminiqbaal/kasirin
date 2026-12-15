@@ -54,6 +54,7 @@ func (h H) CreateOrder(c *gin.Context) {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=50"`
 			Note   string `json:"note" binding:"max=150"`
+			Variant string `json:"variant" binding:"max=30"`
 		} `json:"items" binding:"required,min=1,max=30,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -92,8 +93,12 @@ func (h H) CreateOrder(c *gin.Context) {
 			if err := snap.DataTo(&m); err != nil || m.CafeID != cafe.ID || !m.Available {
 				return errors.New("menu tidak tersedia")
 			}
-			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
-			o.Total += m.Price * int64(it.Qty)
+			label, price, err := pickVariant(m, it.Variant)
+			if err != nil {
+				return err
+			}
+			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note})
+			o.Total += price * int64(it.Qty)
 		}
 		name, off, usePromo, err := h.promoTx(tx, cafe.ID, in.Voucher, o.Items, o.Total)
 		if err != nil {

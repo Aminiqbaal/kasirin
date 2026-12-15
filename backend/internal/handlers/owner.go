@@ -74,6 +74,10 @@ func (h H) SaveMenu(c *gin.Context) {
 		fail(c, http.StatusBadRequest, "foto menu tidak valid atau terlalu besar")
 		return
 	}
+	if err := h.checkExtras(c, middleware.User(c).CafeID, ref.ID, m); err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	m.ID, m.CafeID = ref.ID, middleware.User(c).CafeID
 	err := h.FB.Store.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
 		var old models.Menu

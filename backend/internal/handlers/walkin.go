@@ -33,6 +33,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
 			Note   string `json:"note" binding:"max=150"`
+			Variant string `json:"variant" binding:"max=30"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -79,8 +80,12 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			if err := snap.DataTo(&m); err != nil || m.CafeID != cafeID || !m.Available {
 				return errors.New("menu tidak tersedia")
 			}
-			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: m.Name, Price: m.Price, Qty: it.Qty, Note: it.Note})
-			order.Total += m.Price * int64(it.Qty)
+			label, price, err := pickVariant(m, it.Variant)
+			if err != nil {
+				return err
+			}
+			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note})
+			order.Total += price * int64(it.Qty)
 		}
 		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {
 			return errors.New("tukar poin hanya untuk member yang membayar tunai atau debit")

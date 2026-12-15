@@ -45,6 +45,12 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
                 </span>
               </div>
               @if (qty()[m.id]) {
+                @if (m.variants?.length) {
+                  <select class="mt-3 w-full" aria-label="Pilih varian" (change)="pick(m.id, $any($event.target).value)">
+                    <option value="">Pilihan standar</option>
+                    @for (v of m.variants; track v.name) { <option [value]="v.name">{{ v.name }} ({{ v.price_delta >= 0 ? '+' : '' }}Rp{{ v.price_delta.toLocaleString('id-ID') }})</option> }
+                  </select>
+                }
                 <input #n class="mt-3 w-full" placeholder="Catatan, mis. tanpa gula" (input)="notes[m.id] = n.value" />
               }
             </div>
@@ -71,6 +77,9 @@ export class OrderPage implements OnInit, OnDestroy {
   name = signal('');
   logo = signal('');
   buyer = '';
+  chosen = signal<Record<string, string>>({});
+  pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
+  delta = (m: MenuItem) => m.variants?.find((v) => v.name === this.chosen()[m.id])?.price_delta ?? 0;
   voucher = '';
   contact = '';
   charges = signal('');
@@ -81,7 +90,7 @@ export class OrderPage implements OnInit, OnDestroy {
   qr = signal('');
   error = signal('');
   busy = signal(false);
-  total = computed(() => this.menus().reduce((s, m) => s + m.price * (this.qty()[m.id] ?? 0), 0));
+  total = computed(() => this.menus().reduce((s, m) => s + (m.price + this.delta(m)) * (this.qty()[m.id] ?? 0), 0));
 
   private onError = (e: HttpErrorResponse) => { this.busy.set(false); this.error.set(e.error?.error ?? 'Gagal terhubung'); };
 
@@ -101,7 +110,7 @@ export class OrderPage implements OnInit, OnDestroy {
     this.busy.set(true);
     this.error.set('');
     const items = Object.entries(this.qty()).filter(([, q]) => q > 0)
-      .map(([menu_id, qty]) => ({ menu_id, qty, note: this.notes[menu_id] ?? '' }));
+      .map(([menu_id, qty]) => ({ menu_id, qty, note: this.notes[menu_id] ?? '', variant: this.chosen()[menu_id] ?? '' }));
     this.http.post<{ id: string }>(`/api/public/cafes/${this.cafe()}/orders`, { table: this.table() ?? '', customer_name: this.buyer, voucher: this.voucher.trim(), contact: this.contact, payment_method: method, items })
       .subscribe({ next: ({ id }) => this.watch(id, method), error: this.onError });
   }

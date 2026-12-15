@@ -108,6 +108,7 @@ func (h H) Quote(c *gin.Context) {
 		Items []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
+			Variant string `json:"variant" binding:"max=30"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -123,8 +124,13 @@ func (h H) Quote(c *gin.Context) {
 			fail(c, http.StatusBadRequest, "menu tidak ditemukan")
 			return
 		}
-		items = append(items, models.OrderItem{MenuID: it.MenuID, Price: m.Price, Qty: it.Qty})
-		subtotal += m.Price * int64(it.Qty)
+		label, price, verr := pickVariant(m, it.Variant)
+		if verr != nil {
+			fail(c, http.StatusBadRequest, verr.Error())
+			return
+		}
+		items = append(items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty})
+		subtotal += price * int64(it.Qty)
 	}
 	docs, err := h.FB.Store.Collection(colPromos).Where("cafe_id", "==", cafeID).Documents(c).GetAll()
 	if err != nil {
