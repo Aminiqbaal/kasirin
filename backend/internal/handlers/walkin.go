@@ -55,6 +55,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		ref = db.Collection(models.ColOrders).Doc(cafeID + in.Key)
 	}
 	var order models.Order
+	fresh := false
 
 	err := db.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
 		if snap, err := tx.Get(ref); err == nil {
@@ -62,6 +63,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		}
+		fresh = true
 		now := time.Now()
 		order = models.Order{ID: ref.ID, CafeID: cafeID, TableNumber: in.Table, PaymentMethod: in.Method,
 			PaymentStatus: "unpaid", Status: "menunggu_pembayaran", Source: "kasir", CreatedAt: now}
@@ -156,6 +158,9 @@ func (h H) CreateWalkIn(c *gin.Context) {
 	if err != nil {
 		fail(c, http.StatusConflict, "pesanan gagal: "+err.Error())
 		return
+	}
+	if fresh && order.PaymentStatus == "paid" {
+		h.fireWebhook(c, cafeID, "order.paid", gin.H{"order_id": order.ID, "total": order.Total})
 	}
 	c.JSON(http.StatusCreated, order)
 }

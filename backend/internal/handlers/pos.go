@@ -188,6 +188,9 @@ func (h H) OrderAction(c *gin.Context) {
 		fail(c, http.StatusConflict, err.Error())
 		return
 	}
+	if action == "confirm" {
+		h.fireWebhook(c, cafeID, "order.paid", gin.H{"order_id": ref.ID})
+	}
 	c.Status(http.StatusNoContent)
 }
 

@@ -49,6 +49,7 @@ func (h H) VoidOrder(c *gin.Context) {
 	}
 	u, db := middleware.User(c), h.FB.Store
 	ref := db.Collection(models.ColOrders).Doc(in.ID)
+	refunded := false
 	err := db.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
 		var o models.Order
@@ -80,6 +81,7 @@ func (h H) VoidOrder(c *gin.Context) {
 				return err
 			}
 			payment = "refunded"
+			refunded = true
 			if o.CustomerPhone != "" {
 				member = h.customerRef(u.CafeID, o.CustomerPhone)
 			}
@@ -107,6 +109,9 @@ func (h H) VoidOrder(c *gin.Context) {
 	if err != nil {
 		fail(c, http.StatusConflict, err.Error())
 		return
+	}
+	if refunded {
+		h.fireWebhook(c, u.CafeID, "order.refunded", gin.H{"order_id": in.ID})
 	}
 	c.Status(http.StatusNoContent)
 }
