@@ -15,6 +15,7 @@ export class AuthService {
     const res = await firstValueFrom(this.http.post<LoginResponse>('/api/auth/login', { email, password }));
     if (res.method === 'custom_token') await signInWithCustomToken(this.auth, res.token);
     else await signInWithEmailAndPassword(this.auth, email, password);
+    this.http.post('/api/session', {}).subscribe({ error: () => undefined });
     return (await this.claims())!.role;
   }
 

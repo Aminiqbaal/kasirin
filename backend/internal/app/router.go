@@ -52,7 +52,8 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 		h.CreateOrder,
 	)
 
-	private := api.Group("", mw.Auth(fb))
+	private := api.Group("", mw.Auth(fb), mw.Audit(fb))
+	private.POST("/session", h.RecordSession)
 
 	admin := private.Group(
 		"/superadmin",
@@ -109,6 +110,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.POST("/promos/:id", h.ChangePromo)
 	owner.DELETE("/promos/:id", h.ChangePromo)
 	owner.PUT("/workplace", h.Workplace)
+	owner.GET("/audit", h.AuditView)
 	owner.GET("/costs", h.ListCosts)
 	owner.PUT("/costs/:id", h.SaveCost)
 	owner.GET("/finance", h.CashFlow)

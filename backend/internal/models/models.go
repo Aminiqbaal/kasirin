@@ -182,3 +182,8 @@ type Order struct {
 	CreatedAt     time.Time   `firestore:"created_at" json:"created_at"`
 	PaidAt        *time.Time  `firestore:"paid_at" json:"paid_at"`
 }
+
+// AuditFields dipakai middleware audit tanpa membuat paket saling bergantung.
+func (u User) AuditFields() (string, string, string, string) {
+	return u.UID, u.Name, string(u.Role), u.CafeID
+}

@@ -27,6 +27,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/promos/promos').then((m) => m.Promos) },
   { path: 'kasir/absensi', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
     loadComponent: () => import('./features/attendance/attendance').then((m) => m.AttendancePage) },
+  { path: 'owner/audit', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/audit/audit').then((m) => m.Audit) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
