@@ -77,6 +77,13 @@ func (h H) Clock(c *gin.Context) {
 	wib := time.FixedZone("WIB", 7*3600)
 	now := time.Now()
 	day, clock := now.In(wib).Format("2006-01-02"), now.In(wib).Format("15:04")
+	workStart, workEnd := cafe.WorkStart, cafe.WorkEnd
+	if s, err := h.FB.Store.Collection(colSchedule).Doc(u.CafeID + "_" + u.UID + "_" + day).Get(c); err == nil {
+		var e scheduleEntry
+		if s.DataTo(&e) == nil {
+			workStart, workEnd = e.Start, e.End // terjadwal: jam shift menggantikan jam umum; libur = tanpa batas
+		}
+	}
 	ref := h.FB.Store.Collection(colAttendance).Doc(u.UID + "_" + day)
 	err := h.FB.Store.RunTransaction(c, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
@@ -85,7 +92,7 @@ func (h H) Clock(c *gin.Context) {
 				return errors.New("Anda belum absen masuk hari ini")
 			}
 			return tx.Create(ref, attendance{CafeID: u.CafeID, UserUID: u.UID, UserName: u.Name, Date: day,
-				In: now, Late: cafe.WorkStart != "" && clock > cafe.WorkStart})
+				In: now, Late: workStart != "" && clock > workStart})
 		}
 		var a attendance
 		if err != nil || snap.DataTo(&a) != nil {
@@ -95,7 +102,7 @@ func (h H) Clock(c *gin.Context) {
 			return errors.New("Anda sudah absen hari ini")
 		}
 		overtime := 0
-		if end, err := time.ParseInLocation("2006-01-02 15:04", day+" "+cafe.WorkEnd, wib); err == nil && cafe.WorkEnd != "" && now.After(end) {
+		if end, err := time.ParseInLocation("2006-01-02 15:04", day+" "+workEnd, wib); err == nil && workEnd != "" && now.After(end) {
 			overtime = int(now.Sub(end).Minutes())
 		}
 		return tx.Update(ref, []firestore.Update{{Path: "check_out", Value: now},

@@ -25,6 +25,10 @@ export function here(): Promise<{ lat: number; lng: number }> {
           <button class="grow border p-3" [disabled]="busy() || !mine() || !!mine()?.check_out" (click)="clock('out')">Absen pulang</button>
         </div>
       </div>
+      <div class="card p-4">
+        <h2 class="!mt-0 font-bold">Jadwal saya</h2>
+        @for (p of plan(); track p.date) { <p class="border-b py-1">{{ p.date }} · {{ p.shift === 'libur' ? 'Libur' : p.shift + ' ' + p.start + '–' + p.end }}</p> } @empty { <p class="text-sm">Belum ada jadwal.</p> }
+      </div>
       <h2>Rekap 31 hari</h2>
       @for (r of rows(); track r.user_uid + r.date) {
         <p class="border-b py-2">{{ r.date }} · {{ r.user_name }} · {{ time(r.check_in) }}–{{ r.check_out ? time(r.check_out) : '...' }}
@@ -37,6 +41,7 @@ export class AttendancePage implements OnInit {
   private http = inject(HttpClient);
   private auth = inject(AuthService);
   rows = signal<Row[]>([]);
+  plan = signal<{ date: string; shift: string; start: string; end: string }[]>([]);
   message = signal('');
   busy = signal(false);
   uid = '';
@@ -51,6 +56,7 @@ export class AttendancePage implements OnInit {
   time = (t: string) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
   private load() {
+    this.http.get<{ date: string; shift: string; start: string; end: string }[]>('/api/pos/schedule').subscribe({ next: (p) => this.plan.set(p) });
     this.http.get<Row[]>('/api/pos/attendance').subscribe({ next: (r) => this.rows.set(r), error: () => this.message.set('Gagal memuat.') });
   }
 

@@ -75,6 +75,15 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				return errors.New("meja tidak ditemukan")
 			}
 		}
+		prices := map[string]int64{}
+		if target := priceTarget(in.Channel, in.Phone != ""); target != "" {
+			if snap, err := tx.Get(h.FB.Store.Collection(colPriceLists).Doc(cafeID + "_" + target)); err == nil {
+				var pl priceList
+				if snap.DataTo(&pl) == nil {
+					prices = pl.Prices
+				}
+			}
+		}
 		for _, it := range in.Items {
 			snap, err := tx.Get(db.Collection(models.ColMenus).Doc(it.MenuID))
 			if err != nil {
@@ -88,6 +97,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			if err != nil {
 				return err
 			}
+			price = applyPrice(prices, it.MenuID, m.Price, price)
 			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note})
 			order.Total += price * int64(it.Qty)
 		}

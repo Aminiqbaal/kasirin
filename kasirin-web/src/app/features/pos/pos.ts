@@ -129,16 +129,18 @@ export class Pos implements OnInit, OnDestroy {
   pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
   delta = (m: MenuItem) => m.variants?.find((v) => v.name === this.chosen()[m.id])?.price_delta ?? 0;
   voucher = signal('');
-  promo = signal({ discount: 0, name: '' });
+  promo = signal({ discount: 0, name: '', subtotal: 0 });
 
   constructor() {
     // hitung ulang diskon setiap keranjang atau kode voucher berubah
     effect((onCleanup) => {
       const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty, variant: this.chosen()[menu_id] ?? '' }));
       const code = this.voucher().trim();
-      this.promo.set({ discount: 0, name: '' });
+      const channel = this.channel();
+      const member = !!this.member();
+      this.promo.set({ discount: 0, name: '', subtotal: 0 });
       if (!items.length) return;
-      const request = this.http.post<{ discount: number; name: string }>('/api/pos/quote', { items, code }).subscribe({
+      const request = this.http.post<{ discount: number; name: string; subtotal: number }>('/api/pos/quote', { items, code, channel, member }).subscribe({
         next: (p) => { this.promo.set(p); this.message.set(''); },
         error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Promo gagal dihitung.'),
       });
@@ -158,7 +160,7 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
+  base = computed(() => Math.max(0, (this.promo().subtotal || this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0)) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
   rates = signal({ service: 0, tax: 0 });
   total = computed(() => {
     const service = Math.floor((this.base() * this.rates().service) / 100);

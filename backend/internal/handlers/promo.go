@@ -105,6 +105,8 @@ func (h H) promoTx(tx *firestore.Transaction, cafeID, code string, items []model
 func (h H) Quote(c *gin.Context) {
 	var in struct {
 		Code  string `json:"code" binding:"max=20"`
+		Channel string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
+		Member  bool   `json:"member"`
 		Items []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
@@ -116,6 +118,15 @@ func (h H) Quote(c *gin.Context) {
 		return
 	}
 	cafeID := middleware.User(c).CafeID
+	prices := map[string]int64{}
+	if target := priceTarget(in.Channel, in.Member); target != "" {
+		if snap, err := h.FB.Store.Collection(colPriceLists).Doc(cafeID + "_" + target).Get(c); err == nil {
+			var pl priceList
+			if snap.DataTo(&pl) == nil {
+				prices = pl.Prices
+			}
+		}
+	}
 	items, subtotal := []models.OrderItem{}, int64(0)
 	for _, it := range in.Items {
 		snap, err := h.FB.Store.Collection(models.ColMenus).Doc(it.MenuID).Get(c)
@@ -129,6 +140,7 @@ func (h H) Quote(c *gin.Context) {
 			fail(c, http.StatusBadRequest, verr.Error())
 			return
 		}
+		price = applyPrice(prices, it.MenuID, m.Price, price)
 		items = append(items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty})
 		subtotal += price * int64(it.Qty)
 	}
@@ -146,7 +158,7 @@ func (h H) Quote(c *gin.Context) {
 	if p != nil {
 		name = p.Name
 	}
-	c.JSON(http.StatusOK, gin.H{"discount": value, "name": name})
+	c.JSON(http.StatusOK, gin.H{"discount": value, "name": name, "subtotal": subtotal})
 }
 
 func (h H) ListPromos(c *gin.Context) {
