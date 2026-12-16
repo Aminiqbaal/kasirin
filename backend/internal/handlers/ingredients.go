@@ -79,6 +79,7 @@ func (h H) BuyIngredient(c *gin.Context) {
 		Pack  float64 `json:"pack" binding:"gt=0,max=100000"`
 		Unit  string  `json:"unit" binding:"required,oneof=g kg ml l pcs"`
 		Price int64   `json:"price" binding:"min=0"`
+		Expiry string `json:"expiry" binding:"omitempty,datetime=2006-01-02"`
 	}
 	if c.ShouldBindJSON(&in) != nil || (in.ID == "" && in.Name == "") {
 		fail(c, http.StatusBadRequest, "data pembelian bahan belum lengkap")
@@ -109,6 +110,13 @@ func (h H) BuyIngredient(c *gin.Context) {
 	item.ID, item.Stock = ref.ID, item.Stock+added
 	batch := h.FB.Store.Batch()
 	batch.Set(ref, item)
+	bref := h.FB.Store.Collection(colBatches).NewDoc()
+	cost := item.UnitCost
+	if in.Price > 0 {
+		cost = float64(in.Price) / float64(added)
+	}
+	batch.Create(bref, stockBatch{ID: bref.ID, CafeID: cafeID, IngredientID: ref.ID, Name: item.Name, Qty: added,
+		UnitCost: cost, ReceivedAt: time.Now(), Expiry: in.Expiry})
 	if in.Price > 0 {
 		e := h.FB.Store.Collection(colFinance).NewDoc()
 		batch.Create(e, entry{ID: e.ID, CafeID: cafeID, Type: "pengeluaran", Category: "Pembelian bahan",
@@ -168,6 +176,7 @@ func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sol
 		}
 	}
 	found := []ingredient{}
+	takes := []func() error{}
 	for id := range need {
 		snap, err := tx.Get(h.FB.Store.Collection(colIngredients).Doc(id))
 		if err != nil {
@@ -181,8 +190,20 @@ func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sol
 			return nil, fmt.Errorf("bahan %s tidak cukup", i.Name)
 		}
 		found = append(found, i)
+		if need[id] > 0 {
+			take, err := h.takeFIFO(tx, cafeID, id, need[id])
+			if err != nil {
+				return nil, err
+			}
+			takes = append(takes, take)
+		}
 	}
 	return func() error {
+		for _, take := range takes {
+			if err := take(); err != nil {
+				return err
+			}
+		}
 		for _, i := range found {
 			left := i.Stock - need[i.ID]
 			if err := tx.Update(h.FB.Store.Collection(colIngredients).Doc(i.ID), []firestore.Update{{Path: "stock", Value: left}}); err != nil {

@@ -198,6 +198,10 @@ func (h H) Transfer(c *gin.Context) {
 				dst.CafeID = in.Target
 			}
 		}
+		take, err := h.takeFIFO(tx, u.CafeID, in.ID, in.Qty)
+		if err != nil {
+			return err
+		}
 		value := int64(math.Round(src.UnitCost * float64(in.Qty)))
 		old := math.Max(0, float64(dst.Stock))
 		dst.UnitCost = (old*dst.UnitCost + float64(value)) / (old + float64(in.Qty))
@@ -207,6 +211,14 @@ func (h H) Transfer(c *gin.Context) {
 			return err
 		}
 		if err := tx.Set(targetRef, dst); err != nil {
+			return err
+		}
+		if err := take(); err != nil {
+			return err
+		}
+		nb := db.Collection(colBatches).NewDoc()
+		if err := tx.Create(nb, stockBatch{ID: nb.ID, CafeID: in.Target, IngredientID: targetRef.ID, Name: src.Name, Qty: in.Qty,
+			UnitCost: src.UnitCost, ReceivedAt: time.Now()}); err != nil {
 			return err
 		}
 		sides := []struct {

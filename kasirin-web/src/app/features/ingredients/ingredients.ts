@@ -28,9 +28,10 @@ interface Data { ingredients: Ingredient[]; menus: { id: string; name: string }[
         <input #qty type="number" min="0" placeholder="Jumlah, mis. 2" />
         <input #pack type="number" min="0" value="1" aria-label="Isi per kemasan" />
         <select #unit aria-label="Satuan"><option>kg</option><option>g</option><option>l</option><option>ml</option><option>pcs</option></select>
+        <label class="text-sm sm:col-span-3">Tanggal kedaluwarsa (opsional)<input #exp class="block w-full" type="date" /></label>
         <p class="text-xs text-slate-500 sm:col-span-3">Contoh susu 2 kaleng @100 ml: jumlah 2, isi per kemasan 100, satuan ml.</p>
         <button class="bg-emerald-700 p-2 text-white sm:col-span-3"
-          (click)="buy({ id: id.value, name: name.value, price: +price.value, qty: +qty.value, pack: +pack.value, unit: unit.value })">Simpan pembelian</button>
+          (click)="buy({ id: id.value, name: name.value, price: +price.value, qty: +qty.value, pack: +pack.value, unit: unit.value, expiry: exp.value })">Simpan pembelian</button>
       </div>
       <div class="card space-y-2 p-4">
         <h2 class="font-bold">Resep per porsi</h2>

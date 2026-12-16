@@ -41,6 +41,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/debts/debts').then((m) => m.Debts) },
   { path: 'owner/closing', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/closing/closing').then((m) => m.Closing) },
+  { path: 'owner/batches', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/batches/batches').then((m) => m.Batches) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

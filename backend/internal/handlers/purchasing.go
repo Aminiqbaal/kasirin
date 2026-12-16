@@ -169,6 +169,11 @@ func (h H) PurchaseAction(c *gin.Context) {
 						Delta: q, Balance: m.Stock, Note: p.Supplier, CreatedAt: time.Now()}); err != nil {
 						return err
 					}
+					bref := db.Collection(colBatches).NewDoc()
+					if err := tx.Create(bref, stockBatch{ID: bref.ID, CafeID: u.CafeID, IngredientID: l.IngredientID, Name: m.Name, Qty: q,
+						UnitCost: float64(value) / float64(q), ReceivedAt: time.Now()}); err != nil {
+						return err
+					}
 				}
 				if l.Received < l.Qty {
 					status = "sebagian"
