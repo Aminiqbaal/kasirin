@@ -8,6 +8,8 @@ function saved(): boolean {
   try { return localStorage.getItem(KEY) !== 'hidden'; } catch { return true; }
 }
 
+type Group = { title: string; links: [string, string][] };
+
 @Component({
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
@@ -32,10 +34,20 @@ function saved(): boolean {
     <div class="md:flex">
       @if (role() === 'owner' && inApp() && open()) {
         <aside class="shrink-0 bg-gradient-to-b from-navy to-royal p-3 text-white md:min-h-screen md:w-60">
-          <nav aria-label="Menu Owner" class="flex flex-wrap gap-2 md:sticky md:top-3 md:flex-col md:gap-1">
-            @for (l of links; track l[0]) {
-              <a class="rounded-xl px-4 py-2 font-semibold hover:bg-white/15" [routerLink]="l[0]"
-                routerLinkActive="bg-white !text-navy">{{ l[1] }}</a>
+          <nav aria-label="Menu Owner" class="space-y-1 md:sticky md:top-3">
+            @for (g of groups; track g.title) {
+              @if (g.links.length === 1) {
+                <a class="block rounded-xl px-4 py-2 font-semibold hover:bg-white/15" [routerLink]="g.links[0][0]" routerLinkActive="bg-white !text-navy">{{ g.title }}</a>
+              } @else {
+                <details [open]="isOpen(g)">
+                  <summary class="cursor-pointer rounded-xl px-4 py-2 font-semibold hover:bg-white/15">{{ g.title }}</summary>
+                  <div class="ml-3 border-l border-white/20 pl-2">
+                    @for (l of g.links; track l[0]) {
+                      <a class="block rounded-lg px-3 py-1.5 text-sm hover:bg-white/15" [routerLink]="l[0]" routerLinkActive="bg-white !text-navy">{{ l[1] }}</a>
+                    }
+                  </div>
+                </details>
+              }
             }
           </nav>
         </aside>
@@ -52,11 +64,22 @@ export class App {
   inApp = signal(false);
   navigating = signal(true);
   open = signal(saved());
-  links = [
-    ['/owner/dashboard', 'Dashboard'], ['/owner/cafes', 'Cafe saya'], ['/owner/manage', 'Kelola toko'], ['/owner/subscription', 'Langganan'],
-    ['/owner/stock', 'Stok'], ['/owner/opname', 'Opname & transfer'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/purchasing', 'Pembelian'], ['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank'], ['/owner/customers', 'Pelanggan'], ['/kasir/absensi', 'Absensi'], ['/kasir/piutang', 'Piutang'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/payroll', 'Penggajian'], ['/owner/promos', 'Promo'], ['/owner/prices', 'Daftar harga'], ['/owner/schedule', 'Jadwal shift'], ['/owner/loyalty', 'Tier & reward'],
-    ['/owner/settings', 'Pengaturan'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring'], ['/owner/audit', 'Audit log'], ['/owner/reports', 'Laporan'], ['/owner/insights', 'Analitik'], ['/kasir/dashboard', 'Buka kasir'],
+  groups: Group[] = [
+    { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard']] },
+    { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan']] },
+    { title: '3. Master Data', links: [['/owner/manage', 'Menu, meja & kasir'], ['/owner/prices', 'Daftar harga']] },
+    { title: '4. Inventory', links: [['/owner/stock', 'Stok menu'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/opname', 'Opname & transfer']] },
+    { title: '5. Pembelian', links: [['/owner/purchasing', 'Pembelian & hutang']] },
+    { title: '6. Keuangan & Akuntansi', links: [['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
+    { title: '7. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward']] },
+    { title: '8. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
+    { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
+    { title: '10. Online Order', links: [['/kasir/dapur', 'Layar dapur']] },
+    { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan']] },
+    { title: '12. Sistem', links: [['/owner/settings', 'Pengaturan'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit log'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring']] },
   ];
+  url = signal('');
+  isOpen = (g: Group) => g.links.some((l) => this.url().startsWith(l[0]));
 
   constructor() {
     onAuthStateChanged(this.auth, async (user) =>
@@ -66,6 +89,7 @@ export class App {
       if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) {
         this.navigating.set(false);
         this.inApp.set(!/^\/(login|order)/.test(this.router.url));
+        this.url.set(this.router.url);
       }
     });
   }
