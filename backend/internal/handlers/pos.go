@@ -144,6 +144,7 @@ func (h H) OrderAction(c *gin.Context) {
 		}
 		var changes []firestore.Update
 		var tableStatus string
+		var earned int64
 		sale := func() error { return nil }
 		switch {
 		case action == "confirm" && o.Status == "menunggu_pembayaran":
@@ -161,7 +162,9 @@ func (h H) OrderAction(c *gin.Context) {
 					if err := stock(); err != nil {
 						return err
 					}
-					return award(o.Total)
+					pts, err := award(o.Total)
+					earned = pts
+					return err
 				}
 			}
 			changes = []firestore.Update{{Path: "payment_status", Value: "paid"}, {Path: "status", Value: "diproses"}, {Path: "paid_at", Value: time.Now()}, {Path: "paid_by", Value: middleware.User(c).UID}}
@@ -175,6 +178,7 @@ func (h H) OrderAction(c *gin.Context) {
 		if err := sale(); err != nil {
 			return err
 		}
+		changes = append(changes, firestore.Update{Path: "points_earned", Value: earned})
 		if err := tx.Update(ref, changes); err != nil {
 			return err
 		}

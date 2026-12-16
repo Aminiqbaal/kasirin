@@ -101,7 +101,7 @@ func (h H) VoidOrder(c *gin.Context) {
 		}
 		if member != nil {
 			if err := tx.Update(member, []firestore.Update{
-				{Path: "points", Value: firestore.Increment(-(o.Total / spendPerPt))},
+				{Path: "points", Value: firestore.Increment(-pointsOf(o))},
 				{Path: "total_spent", Value: firestore.Increment(-o.Total)},
 				{Path: "visits", Value: firestore.Increment(-1)},
 			}); err != nil {

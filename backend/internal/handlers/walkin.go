@@ -28,6 +28,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		Key      string `json:"request_id" binding:"omitempty,alphanum,max=40"`
 		Voucher  string `json:"voucher" binding:"max=20"`
 		Payments []models.Payment `json:"payments" binding:"omitempty,max=4,dive"`
+		RewardID string `json:"reward_id" binding:"omitempty,alphanum"`
 		Channel  string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
 		Ref      string `json:"channel_ref" binding:"max=40"`
 		Items    []struct {
@@ -93,10 +94,26 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {
 			return errors.New("tukar poin hanya untuk member yang membayar tunai atau debit")
 		}
-		var award func(int64) error
+		var award func(int64) (int64, error)
+		rewardOff, rewardPts := int64(0), int64(0)
+		if in.RewardID != "" {
+			if in.Phone == "" || in.Method == "qris" {
+				return errors.New("hadiah hanya untuk member yang membayar tunai atau debit")
+			}
+			rs, err := tx.Get(h.FB.Store.Collection(colRewards).Doc(in.RewardID))
+			var rw reward
+			if err != nil || rs.DataTo(&rw) != nil || rw.CafeID != cafeID || !rw.Active {
+				return errors.New("hadiah tidak tersedia")
+			}
+			off, err := rewardValue(rw, order.Items)
+			if err != nil {
+				return err
+			}
+			rewardOff, rewardPts = off, rw.Points
+		}
 		if in.Phone != "" {
 			var err error
-			if award, err = h.loyalty(tx, cafeID, in.Phone, in.Redeem); err != nil {
+			if award, err = h.loyalty(tx, cafeID, in.Phone, in.Redeem+rewardPts); err != nil {
 				return err
 			}
 			order.CustomerPhone = in.Phone
@@ -106,7 +123,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			return err
 		}
 		order.Promo = name
-		discount := in.Discount + off + in.Redeem*pointValue
+		discount := in.Discount + off + rewardOff + in.Redeem*pointValue
 		if discount >= order.Total {
 			return errors.New("diskon melebihi total")
 		}
@@ -144,9 +161,11 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		}
 		if order.PaymentStatus == "paid" {
 			if award != nil {
-				if err := award(order.Total); err != nil {
+				pts, err := award(order.Total)
+				if err != nil {
 					return err
 				}
+				order.Points = pts
 			}
 			if err := sale(); err != nil {
 				return err

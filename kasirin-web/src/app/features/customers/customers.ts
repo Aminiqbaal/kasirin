@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-interface Customer { phone: string; name: string; points: number; total_spent: number; visits: number }
+interface Customer { tier: string; phone: string; name: string; points: number; total_spent: number; visits: number }
 interface Visit { id: string; total: number; created_at: string; items: { name: string; qty: number }[] }
 
 @Component({
@@ -15,7 +15,7 @@ interface Visit { id: string; total: number; created_at: string; items: { name: 
       <p role="status">{{ message() }}</p>
       @for (c of shown(); track c.phone) {
         <button class="block w-full border-b py-2 text-left" (click)="open(c.phone)">
-          {{ c.name }} · {{ c.phone }} · {{ c.points }} poin · {{ c.visits }}× · Rp{{ c.total_spent.toLocaleString('id-ID') }}</button>
+          {{ c.name }} · {{ c.tier }} · {{ c.phone }} · {{ c.points }} poin · {{ c.visits }}× · Rp{{ c.total_spent.toLocaleString('id-ID') }}</button>
         @if (selected() === c.phone) {
           @for (v of visits(); track v.id) {
             <p class="pl-4 text-sm">{{ v.created_at.slice(0, 10) }} · Rp{{ v.total.toLocaleString('id-ID') }} ·

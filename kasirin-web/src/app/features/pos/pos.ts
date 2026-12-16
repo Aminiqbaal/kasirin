@@ -58,8 +58,13 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
           <button class="rounded border px-3" (click)="findMember()">Cari</button>
         </div>
         @if (member(); as c) {
-          <p>{{ c.name }} · {{ c.points }} poin</p>
+          <p>{{ c.name }} · {{ c.tier }} · {{ c.points }} poin</p>
           <input class="w-full rounded border p-2" type="number" min="0" [max]="c.points" placeholder="Tukar poin (1 poin = Rp100)" [value]="redeem() || ''" (input)="redeem.set(num($event))" />
+          <select class="w-full" aria-label="Tukar hadiah" (change)="rewardId.set(val($event))">
+            <option value="">Tanpa hadiah</option>
+            @for (r of rewards(); track r.id) { @if (r.points <= c.points) { <option [value]="r.id">{{ r.name }} ({{ r.points }} poin)</option> } }
+          </select>
+          @if (rewardId() && !rewardOff()) { <p class="text-sm text-red-600">Tambahkan menu hadiahnya ke keranjang.</p> }
         } @else if (phone_()) {
           <div class="flex gap-2"><input #name class="grow rounded border p-2" placeholder="Nama pelanggan baru" />
             <button class="rounded border px-3" (click)="register(name.value)">Daftarkan</button></div>
@@ -153,7 +158,7 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount));
+  base = computed(() => Math.max(0, this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
   rates = signal({ service: 0, tax: 0 });
   total = computed(() => {
     const service = Math.floor((this.base() * this.rates().service) / 100);
@@ -161,13 +166,23 @@ export class Pos implements OnInit, OnDestroy {
   });
   phone_ = signal('');
   redeem = signal(0);
-  member = signal<{ name: string; points: number; debt?: number } | null>(null);
+  member = signal<{ name: string; points: number; debt?: number; tier?: string } | null>(null);
+  rewards = signal<{ id: string; name: string; points: number; type: string; amount: number; menu_id: string }[]>([]);
+  rewardId = signal('');
+  rewardOff = computed(() => {
+    const r = this.rewards().find((x) => x.id === this.rewardId());
+    if (!r) return 0;
+    if (r.type === 'amount') return r.amount;
+    const line = this.cart().find((l) => l.menu.id === r.menu_id);
+    return line ? line.menu.price + this.delta(line.menu) : 0;
+  });
   ready = computed(() => this.total() > 0 && !this.busy());
 
   async ngOnInit() {
     const cafeId = (await this.auth.claims())!.cafe_id;
     const mine = where('cafe_id', '==', cafeId);
     this.holdKey = 'kasirin.hold.' + cafeId;
+    this.http.get<{ rewards: { id: string; name: string; points: number; type: string; amount: number; menu_id: string }[] }>('/api/pos/rewards').subscribe({ next: (d) => this.rewards.set(d.rewards) });
     try { this.held.set(JSON.parse(localStorage.getItem(this.holdKey) ?? '[]')); } catch { this.held.set([]); }
     const cafe = (await getDoc(doc(this.db, 'cafes', cafeId))).data() as Cafe;
     this.rates.set({ service: cafe.service_percent ?? 0, tax: cafe.tax_percent ?? 0 });
@@ -222,7 +237,7 @@ export class Pos implements OnInit, OnDestroy {
     this.message.set('Menyimpan...');
     this.qr.set('');
     const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '' }));
-    const body = { items, payment_method, voucher: this.voucher().trim(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
+    const body = { items, payment_method, voucher: this.voucher().trim(), reward_id: this.rewardId(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', payments: payment_method === 'split' ? this.partList() : [], redeem_points: this.redeem() };
     const signature = JSON.stringify(body);
@@ -239,6 +254,7 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.rewardId.set('');
         this.parts.set({});
         this.voucher.set('');
         this.channel.set('');

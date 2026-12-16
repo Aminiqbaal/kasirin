@@ -29,6 +29,7 @@ type customer struct {
 	TotalSpent int64     `firestore:"total_spent" json:"total_spent"`
 	Visits     int       `firestore:"visits" json:"visits"`
 	Debt       int64     `firestore:"debt" json:"debt"`
+	Tier       string    `firestore:"-" json:"tier"`
 	CreatedAt  time.Time `firestore:"created_at" json:"created_at"`
 }
 
@@ -37,8 +38,8 @@ func (h H) customerRef(cafeID, phone string) *firestore.DocumentRef {
 	return h.FB.Store.Collection(colCustomers).Doc(cafeID + "_" + phone)
 }
 
-// loyalty membaca pelanggan dulu, lalu mengembalikan fungsi penulis poin.
-func (h H) loyalty(tx *firestore.Transaction, cafeID, phone string, redeem int64) (func(total int64) error, error) {
+// loyalty membaca pelanggan dulu, lalu mengembalikan penulis poin. Poin didapat dikali pengali tingkat member.
+func (h H) loyalty(tx *firestore.Transaction, cafeID, phone string, redeem int64) (func(total int64) (int64, error), error) {
 	ref := h.customerRef(cafeID, phone)
 	snap, err := tx.Get(ref)
 	if err != nil {
@@ -51,9 +52,11 @@ func (h H) loyalty(tx *firestore.Transaction, cafeID, phone string, redeem int64
 	if redeem > m.Points {
 		return nil, errors.New("poin tidak cukup")
 	}
-	return func(total int64) error {
-		return tx.Update(ref, []firestore.Update{
-			{Path: "points", Value: m.Points - redeem + total/spendPerPt},
+	mult := tierFor(h.tiersTx(tx, cafeID), m.TotalSpent).Multiplier
+	return func(total int64) (int64, error) {
+		earned := total / spendPerPt * mult / 100
+		return earned, tx.Update(ref, []firestore.Update{
+			{Path: "points", Value: m.Points - redeem + earned},
 			{Path: "total_spent", Value: m.TotalSpent + total},
 			{Path: "visits", Value: m.Visits + 1},
 		})
@@ -67,6 +70,7 @@ func (h H) FindCustomer(c *gin.Context) {
 		fail(c, http.StatusNotFound, "pelanggan belum terdaftar")
 		return
 	}
+	m.Tier = tierFor(h.tiers(c, middleware.User(c).CafeID), m.TotalSpent).Name
 	c.JSON(http.StatusOK, m)
 }
 
@@ -100,6 +104,10 @@ func (h H) ListCustomers(c *gin.Context) {
 		return
 	}
 	list := decode[customer](docs)
+	tiers := h.tiers(c, middleware.User(c).CafeID)
+	for i := range list {
+		list[i].Tier = tierFor(tiers, list[i].TotalSpent).Name
+	}
 	sort.Slice(list, func(i, j int) bool { return list[i].TotalSpent > list[j].TotalSpent })
 	c.JSON(http.StatusOK, list)
 }

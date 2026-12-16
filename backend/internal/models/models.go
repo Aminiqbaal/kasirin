@@ -177,6 +177,7 @@ type Order struct {
 	Promo         string      `firestore:"promo" json:"promo"`
 	Payments []Payment `firestore:"payments" json:"payments"`
 	Credit int64 `firestore:"credit" json:"credit"`
+	Points int64 `firestore:"points_earned" json:"points_earned"`
 	Service       int64       `firestore:"service" json:"service"`
 	Tax           int64       `firestore:"tax" json:"tax"`
 	PaymentMethod string      `firestore:"payment_method" json:"payment_method"` // qris | tunai | debit
