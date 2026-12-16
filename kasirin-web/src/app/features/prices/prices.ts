@@ -18,6 +18,12 @@ const TARGETS: [string, string][] = [['member', 'Harga member'], ['gofood', 'GoF
         <button class="border px-3 py-2" (click)="fill(+pct.value)">Isi dari harga normal</button>
         <button class="bg-emerald-700 px-4 py-2 text-white" (click)="save()">Simpan</button>
       </div>
+      <div class="card space-y-2 p-4">
+        <h2 class="!mt-0 font-bold">Samakan harga ke cafe lain</h2>
+        <p class="text-sm text-slate-500">Menyalin harga menu dan semua daftar harga di cafe ini ke cafe yang Anda pilih. Menu dicocokkan lewat nama.</p>
+        @for (c of others(); track c.id) { <label class="flex gap-2"><input type="checkbox" class="sync" [value]="c.id" /> {{ c.name }}</label> } @empty { <p class="text-sm">Anda hanya punya satu cafe.</p> }
+        @if (others().length) { <button class="border px-4 py-2" (click)="sync()">Salin harga</button> }
+      </div>
       @for (m of data()?.menus; track m.id + target()) {
         <label class="card flex items-center justify-between gap-2 p-3">
           <span>{{ m.name }} <span class="text-sm text-slate-500">normal Rp{{ m.price.toLocaleString('id-ID') }}</span></span>
@@ -33,7 +39,22 @@ export class Prices implements OnInit {
   data = signal<Data | null>(null);
   message = signal('');
 
-  ngOnInit() { this.load(); }
+  others = signal<{ id: string; name: string }[]>([]);
+
+  ngOnInit() {
+    this.load();
+    this.http.get<{ current: string; branches: { id: string; name: string }[] }>('/api/billing/branches').subscribe({
+      next: (r) => this.others.set(r.branches.filter((b) => b.id !== r.current)),
+    });
+  }
+
+  sync() {
+    const cafe_ids = [...document.querySelectorAll<HTMLInputElement>('input.sync:checked')].map((i) => i.value);
+    if (!cafe_ids.length || !window.confirm('Harga menu di cafe terpilih akan diganti dengan harga cafe ini.')) return;
+    this.http.post<{ menus_changed: number }>('/api/owner/prices/sync', { cafe_ids }).subscribe({
+      next: (r) => this.message.set(`${r.menus_changed} harga menu diperbarui.`), error: this.onError,
+    });
+  }
 
   private onError = (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal. Coba lagi.');
 

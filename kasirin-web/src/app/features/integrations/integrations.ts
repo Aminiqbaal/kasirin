@@ -39,8 +39,12 @@ interface Hook { id: string; url: string; events: string[]; last_status: string;
 
       <div class="card p-4">
         <h2 class="!mt-0 font-bold">Backup data cafe</h2>
-        <p class="text-sm text-slate-500">Unduh menu, meja, pesanan, bahan, pembelian, pelanggan, promo, keuangan, dan jurnal sebagai satu file JSON. Pemulihan otomatis belum tersedia.</p>
-        <button class="mt-2 border px-4 py-2" (click)="backup()">Unduh backup</button>
+        <p class="text-sm text-slate-500">Unduh menu, meja, pesanan, bahan, pembelian, pelanggan, promo, keuangan, dan jurnal sebagai satu file JSON. Pemulihan hanya mengembalikan <b>data induk</b> (menu, meja, bahan, resep, supplier, promo) dan menimpa data yang berID sama. Riwayat transaksi, keuangan, dan pelanggan tidak ikut dipulihkan.</p>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <button class="border px-4 py-2" (click)="backup()">Unduh backup</button>
+          <input #file type="file" accept="application/json" aria-label="File backup" />
+          <button class="border px-4 py-2 text-red-600" (click)="restore(file)">Pulihkan dari file</button>
+        </div>
       </div>
     </main>`,
 })
@@ -78,6 +82,19 @@ export class Integrations implements OnInit {
   remove(kind: string, id: string) {
     if (window.confirm('Hapus? Aplikasi yang memakainya akan berhenti bekerja.')) {
       this.http.delete(`/api/owner/${kind}/${id}`).subscribe({ next: () => this.load(), error: this.onError });
+    }
+  }
+
+  async restore(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file || !window.confirm('Pulihkan data induk dari file ini? Data dengan ID yang sama akan ditimpa.')) return;
+    try {
+      const body = JSON.parse(await file.text());
+      this.http.post<{ restored: number }>('/api/owner/restore', body).subscribe({
+        next: (r) => { this.message.set(`${r.restored} data dipulihkan.`); input.value = ''; }, error: this.onError,
+      });
+    } catch {
+      this.message.set('File bukan JSON backup yang valid.');
     }
   }
 
