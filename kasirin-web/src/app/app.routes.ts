@@ -55,6 +55,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/warehouses/warehouses').then((m) => m.Warehouses) },
   { path: 'kasir/permintaan', canActivate: [roleGuard('kasir', 'owner'), activeGuard],
     loadComponent: () => import('./features/requests/requests').then((m) => m.Requests) },
+  { path: 'owner/hr', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/hradmin/hradmin').then((m) => m.HrAdmin) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

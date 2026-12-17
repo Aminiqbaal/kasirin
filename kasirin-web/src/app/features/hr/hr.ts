@@ -32,6 +32,14 @@ export interface Slip { id: string; user_name: string; month: string; gross: num
           }
         </article>
       }
+      @if (me(); as m) {
+        <div class="card space-y-1 p-4">
+          <h2 class="!mt-0 font-bold">Profil dan kontrak saya</h2>
+          <p class="text-sm">{{ m.profile.department || '-' }} · {{ m.profile.position || '-' }} · {{ m.profile.status || '-' }} · masuk {{ m.profile.join_date || '-' }}</p>
+          <p class="text-sm">Kontrak: {{ m.contract ? m.contract.type + ' ' + m.contract.start + ' s.d. ' + (m.contract.end || 'tanpa batas') : 'belum ada' }}</p>
+          @for (r of m.reviews; track r.period) { <p class="border-t pt-1 text-sm"><b>Penilaian {{ r.period }}: {{ r.average }}/5</b> {{ r.comment }}</p> }
+        </div>
+      }
       <h2>Slip gaji</h2>
       @for (s of slips(); track s.id) {
         <article class="p-4">
@@ -49,6 +57,7 @@ export class Hr implements OnInit {
   leaves = signal<Leave[]>([]);
   slips = signal<Slip[]>([]);
   owner = signal(false);
+  me = signal<{ profile: { department: string; position: string; status: string; join_date: string }; contract: { type: string; start: string; end: string } | null; reviews: { period: string; average: number; comment: string }[] } | null>(null);
   message = signal('');
   form = inject(FormBuilder).nonNullable.group({ type: ['cuti'], from: ['', Validators.required], to: ['', Validators.required], reason: ['', Validators.required] });
 
@@ -61,6 +70,7 @@ export class Hr implements OnInit {
 
   private load() {
     this.http.get<Leave[]>('/api/pos/leave').subscribe({ next: (l) => this.leaves.set(l), error: this.onError });
+    this.http.get<NonNullable<ReturnType<typeof this.me>>>('/api/pos/hr/me').subscribe({ next: (m) => this.me.set(m) });
     this.http.get<Slip[]>('/api/pos/payslips').subscribe({ next: (s) => this.slips.set(s), error: this.onError });
   }
 
