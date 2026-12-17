@@ -96,8 +96,17 @@ func (h H) VoidOrder(c *gin.Context) {
 				member = h.customerRef(u.CafeID, o.CustomerPhone)
 			}
 		}
+		serialDocs, err := tx.Documents(db.Collection(colSerials).Where("cafe_id", "==", u.CafeID).Where("order_id", "==", ref.ID)).GetAll()
+		if err != nil {
+			return err
+		}
 		if err := restore(); err != nil {
 			return err
+		}
+		for _, d := range serialDocs {
+			if err := tx.Update(d.Ref, []firestore.Update{{Path: "status", Value: "tersedia"}, {Path: "order_id", Value: ""}}); err != nil {
+				return err
+			}
 		}
 		if member != nil {
 			if err := tx.Update(member, []firestore.Update{

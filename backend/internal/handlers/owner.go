@@ -91,6 +91,7 @@ func (h H) SaveMenu(c *gin.Context) {
 			}
 		}
 		m.TrackStock, m.Stock, m.MinStock, m.Unit = old.TrackStock, old.Stock, old.MinStock, old.Unit
+		m.TrackSerial, m.ReorderPoint, m.MaxStock = old.TrackSerial, old.ReorderPoint, old.MaxStock
 		return tx.Set(ref, m)
 	})
 	done(c, err)

@@ -43,7 +43,8 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
                   <option value="">Standar</option>
                   @for (v of l.menu.variants; track v.name) { <option [value]="v.name" [selected]="chosen()[l.menu.id] === v.name">{{ v.name }}</option> }
                 </select>
-              }</span>
+              }
+              @if (l.menu.track_serial) { <input class="mt-1 block w-full" [placeholder]="'Nomor seri, pisahkan koma (' + l.qty + ' unit)'" (input)="setSerials(l.menu.id, val($event))" /> }</span>
             <button class="size-9 rounded border" (click)="add(l.menu.id, -1)">−</button>{{ l.qty }}
             <button class="size-9 rounded border" (click)="add(l.menu.id, 1)">+</button>
           </div>
@@ -126,6 +127,9 @@ export class Pos implements OnInit, OnDestroy {
   remaining = computed(() => this.total() - this.partList().reduce((s, p) => s + p.amount, 0));
   setPart(method: string, amount: number) { this.parts.update((p) => ({ ...p, [method]: amount })); }
   chosen = signal<Record<string, string>>({});
+  serialText = signal<Record<string, string>>({});
+  setSerials(id: string, text: string) { this.serialText.update((s) => ({ ...s, [id]: text })); }
+  serialList = (id: string) => (this.serialText()[id] ?? '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
   pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
   delta = (m: MenuItem) => m.variants?.find((v) => v.name === this.chosen()[m.id])?.price_delta ?? 0;
   voucher = signal('');
@@ -238,7 +242,7 @@ export class Pos implements OnInit, OnDestroy {
     this.busy.set(true);
     this.message.set('Menyimpan...');
     this.qr.set('');
-    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '' }));
+    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '', serials: this.serialList(l.menu.id) }));
     const body = { items, payment_method, voucher: this.voucher().trim(), reward_id: this.rewardId(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', payments: payment_method === 'split' ? this.partList() : [], redeem_points: this.redeem() };
@@ -256,6 +260,7 @@ export class Pos implements OnInit, OnDestroy {
         this.discount.set(0);
         this.cash.set(0);
         this.table.set('');
+        this.serialText.set({});
         this.rewardId.set('');
         this.parts.set({});
         this.voucher.set('');

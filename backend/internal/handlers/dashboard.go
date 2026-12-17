@@ -121,7 +121,7 @@ func (h H) Dashboard(c *gin.Context) {
 		}
 	}
 	for _, m := range materials {
-		if m.Stock <= 0 {
+		if m.Stock <= 0 || (m.ReorderPoint > 0 && m.Stock <= m.ReorderPoint) {
 			low = append(low, gin.H{"name": m.Name, "left": "habis"})
 		}
 	}

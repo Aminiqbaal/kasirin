@@ -36,6 +36,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
 			Note   string `json:"note" binding:"max=150"`
 			Variant string `json:"variant" binding:"max=30"`
+			Serials []string `json:"serials" binding:"max=100,dive,max=40"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -75,6 +76,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				return errors.New("meja tidak ditemukan")
 			}
 		}
+		soldSerials, seenSerial := []*firestore.DocumentRef{}, map[string]bool{}
 		prices := map[string]int64{}
 		if target := priceTarget(in.Channel, in.Phone != ""); target != "" {
 			if snap, err := tx.Get(h.FB.Store.Collection(colPriceLists).Doc(cafeID + "_" + target)); err == nil {
@@ -97,8 +99,29 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			if err != nil {
 				return err
 			}
+			if m.TrackSerial {
+				if len(it.Serials) != it.Qty {
+					return errors.New("isi nomor seri untuk setiap unit " + m.Name)
+				}
+				for _, sn := range it.Serials {
+					key := it.MenuID + "_" + sn
+					if !serialPattern.MatchString(sn) || seenSerial[key] {
+						return errors.New("nomor seri tidak valid atau kembar: " + sn)
+					}
+					seenSerial[key] = true
+					sref := h.FB.Store.Collection(colSerials).Doc(cafeID + "_" + key)
+					ss, err := tx.Get(sref)
+					var sv serial
+					if err != nil || ss.DataTo(&sv) != nil || sv.Status != "tersedia" {
+						return errors.New("nomor seri " + sn + " tidak tersedia")
+					}
+					soldSerials = append(soldSerials, sref)
+				}
+			} else if len(it.Serials) > 0 {
+				return errors.New(m.Name + " tidak memakai nomor seri")
+			}
 			price = applyPrice(prices, it.MenuID, m.Price, price)
-			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note})
+			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note, Serials: it.Serials})
 			order.Total += price * int64(it.Qty)
 		}
 		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {
@@ -178,6 +201,11 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				order.Points = pts
 			}
 			if err := sale(); err != nil {
+				return err
+			}
+		}
+		for _, sref := range soldSerials {
+			if err := tx.Update(sref, []firestore.Update{{Path: "status", Value: "terjual"}, {Path: "order_id", Value: ref.ID}, {Path: "sold_at", Value: time.Now()}}); err != nil {
 				return err
 			}
 		}

@@ -35,7 +35,7 @@ func (h H) PublicMenu(c *gin.Context) {
 	menus := []models.Menu{}
 	for _, d := range docs {
 		var m models.Menu
-		if d.DataTo(&m) == nil && m.Available {
+		if d.DataTo(&m) == nil && m.Available && !m.TrackSerial {
 			menus = append(menus, m)
 		}
 	}
@@ -90,7 +90,7 @@ func (h H) CreateOrder(c *gin.Context) {
 				return err
 			}
 			var m models.Menu
-			if err := snap.DataTo(&m); err != nil || m.CafeID != cafe.ID || !m.Available {
+			if err := snap.DataTo(&m); err != nil || m.CafeID != cafe.ID || !m.Available || m.TrackSerial {
 				return errors.New("menu tidak tersedia")
 			}
 			label, price, err := pickVariant(m, it.Variant)

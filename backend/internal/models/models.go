@@ -147,6 +147,9 @@ type Menu struct {
 	Unit       string `firestore:"unit" json:"unit"`
 	SKU        string `firestore:"sku" json:"sku"`
 	Variants []Variant `firestore:"variants" json:"variants"`
+	TrackSerial bool `firestore:"track_serial" json:"track_serial"`
+	ReorderPoint int `firestore:"reorder_point" json:"reorder_point"`
+	MaxStock int `firestore:"max_stock" json:"max_stock"`
 	Bundle []BundleItem `firestore:"bundle" json:"bundle"`
 }
 
@@ -156,6 +159,7 @@ type OrderItem struct {
 	Price  int64  `firestore:"price" json:"price"`
 	Qty    int    `firestore:"qty" json:"qty"`
 	Note   string `firestore:"note" json:"note"`
+	Serials []string `firestore:"serials" json:"serials"`
 }
 
 // orders/{id}

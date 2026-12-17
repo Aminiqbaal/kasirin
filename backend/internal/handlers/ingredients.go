@@ -33,6 +33,8 @@ type ingredient struct {
 	Unit     string  `firestore:"unit" json:"unit"`
 	Stock    int     `firestore:"stock" json:"stock"`
 	UnitCost float64 `firestore:"unit_cost" json:"unit_cost"`
+	ReorderPoint int `firestore:"reorder_point" json:"reorder_point"`
+	MaxStock int `firestore:"max_stock" json:"max_stock"`
 }
 
 type recipeItem struct {
