@@ -66,7 +66,7 @@ export class App {
   open = signal(saved());
   groups: Group[] = [
     { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard']] },
-    { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan']] },
+    { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan'], ['/kasir/dapur', 'Layar dapur']] },
     { title: '3. Master Data', links: [['/owner/manage', 'Menu, meja & kasir'], ['/owner/prices', 'Daftar harga']] },
     { title: '4. Inventory', links: [['/owner/stock', 'Stok menu'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/opname', 'Opname & transfer']] },
     { title: '5. Pembelian', links: [['/kasir/permintaan', 'Permintaan pembelian'], ['/owner/purchasing', 'PO, retur & hutang']] },
