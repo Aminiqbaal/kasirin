@@ -114,6 +114,8 @@ func (h H) journalData(c *gin.Context, cafeID string) ([]journal, error) {
 		}
 		note := e.Category + " " + e.Note
 		switch {
+		case e.Category == "Refund supplier":
+			add(e.CreatedAt, note, money, "201", e.Amount)
 		case e.Receivable:
 			add(e.CreatedAt, note, money, "104", e.Amount)
 		case e.Type == "pemasukan":

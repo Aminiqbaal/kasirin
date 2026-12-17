@@ -32,6 +32,7 @@ type poLine struct {
 	Unit         string `firestore:"unit" json:"unit"`
 	Qty          int    `firestore:"qty" json:"qty" binding:"min=1,max=10000000"`
 	Received     int    `firestore:"received" json:"received"`
+	Returned     int    `firestore:"returned" json:"returned"`
 	Price        int64  `firestore:"price" json:"price" binding:"min=1"` // total harga baris
 }
 

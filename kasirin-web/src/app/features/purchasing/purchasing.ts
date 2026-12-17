@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
-interface Line { ingredient_id: string; name: string; unit: string; qty: number; received: number; price: number }
+interface Line { ingredient_id: string; name: string; unit: string; qty: number; received: number; returned?: number; price: number }
 interface PO { id: string; supplier: string; status: string; lines: Line[]; total: number; billed: number; paid: number; created_at: string }
 interface Data { suppliers: { id: string; name: string }[]; orders: PO[]; ingredients: { id: string; name: string; unit: string }[] }
 
@@ -34,8 +34,22 @@ interface Data { suppliers: { id: string; name: string }[]; orders: PO[]; ingred
           <p class="flex justify-between font-bold"><span>{{ p.supplier }} · {{ p.created_at.slice(0, 10) }}</span><span class="chip">{{ p.status }}</span></p>
           <p class="text-sm">Total Rp{{ p.total.toLocaleString('id-ID') }} · diterima Rp{{ p.billed.toLocaleString('id-ID') }} · dibayar Rp{{ p.paid.toLocaleString('id-ID') }}</p>
           @for (l of p.lines; track $index) {
-            <label class="flex flex-wrap items-center justify-between gap-2">{{ l.name }} {{ l.received }}/{{ l.qty }} {{ l.unit }}
+            <label class="flex flex-wrap items-center justify-between gap-2">{{ l.name }} {{ l.received }}/{{ l.qty }} {{ l.unit }}@if (l.returned) { (retur {{ l.returned }}) }
               @if (p.status === 'disetujui' || p.status === 'sebagian') { <input class="rcv w-32" type="number" min="0" [max]="l.qty - l.received" [value]="l.qty - l.received" [attr.data-po]="p.id" /> }</label>
+          }
+          @if (p.billed > 0) {
+            <details class="rounded border p-2">
+              <summary class="cursor-pointer text-sm font-semibold">Retur barang ke supplier</summary>
+              @for (l of p.lines; track $index) {
+                <label class="mt-1 flex items-center justify-between gap-2 text-sm">{{ l.name }} (bisa diretur {{ l.received - (l.returned || 0) }})
+                  <input class="ret w-28" type="number" min="0" [max]="l.received - (l.returned || 0)" value="0" [attr.data-po]="p.id" /></label>
+              }
+              <div class="mt-2 flex gap-2"><input #why class="grow" placeholder="Alasan retur" /><button class="border px-3 text-red-600" (click)="giveBack(p.id, why.value)">Retur</button></div>
+            </details>
+          }
+          @if (p.paid > p.billed) {
+            <div class="flex items-center gap-2 text-sm">Kelebihan bayar Rp{{ (p.paid - p.billed).toLocaleString('id-ID') }}
+              <button class="border px-3" (click)="act2('po-refund', p.id, { amount: p.paid - p.billed })">Terima refund</button></div>
           }
           @if (p.status === 'draft') { <button class="border px-4 py-2" (click)="act(p.id, 'approve')">Setujui</button> }
           @if (p.status === 'disetujui' || p.status === 'sebagian') { <button class="bg-emerald-700 px-4 py-2 text-white" (click)="receive(p.id)">Terima barang</button> }
@@ -76,6 +90,13 @@ export class Purchasing implements OnInit {
   createPO(supplier: string) { this.post('po', { supplier, lines: this.lines() }, () => this.lines.set([])); }
 
   act(id: string, action: string, body: object = {}) { this.post(`po/${id}/${action}`, body); }
+
+  giveBack(id: string, reason: string) {
+    const qty = [...document.querySelectorAll<HTMLInputElement>(`input.ret[data-po="${id}"]`)].map((i) => Math.round(Number(i.value) || 0));
+    this.post(`po-return/${id}`, { qty, reason });
+  }
+
+  act2(path: string, id: string, body: object) { this.post(`${path}/${id}`, body); }
 
   receive(id: string) {
     const inputs = document.querySelectorAll<HTMLInputElement>(`input.rcv[data-po="${id}"]`);

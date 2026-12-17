@@ -69,7 +69,7 @@ export class App {
     { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan']] },
     { title: '3. Master Data', links: [['/owner/manage', 'Menu, meja & kasir'], ['/owner/prices', 'Daftar harga']] },
     { title: '4. Inventory', links: [['/owner/stock', 'Stok menu'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/opname', 'Opname & transfer']] },
-    { title: '5. Pembelian', links: [['/owner/purchasing', 'Pembelian & hutang']] },
+    { title: '5. Pembelian', links: [['/kasir/permintaan', 'Permintaan pembelian'], ['/owner/purchasing', 'PO, retur & hutang']] },
     { title: '6. Keuangan & Akuntansi', links: [['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
     { title: '7. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward']] },
     { title: '8. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
