@@ -31,9 +31,13 @@ type promo struct {
 	Quota    int    `firestore:"quota" json:"quota" binding:"min=0"` // 0 = tanpa batas
 	Used     int    `firestore:"used" json:"used"`
 	Active   bool   `firestore:"active" json:"active"`
+	BirthdayDays int `firestore:"birthday_days" json:"birthday_days" binding:"min=0,max=30"` // >0: hanya untuk member yang ulang tahunnya dalam ± hari ini
 }
 
-func (p promo) discount(items []models.OrderItem, subtotal int64, now time.Time) int64 {
+func (p promo) discount(items []models.OrderItem, subtotal int64, now time.Time, birthday string) int64 {
+	if p.BirthdayDays > 0 && !withinBirthday(birthday, now, p.BirthdayDays) {
+		return 0
+	}
 	wib := now.In(time.FixedZone("WIB", 7*3600))
 	day, hour := wib.Format("2006-01-02"), wib.Hour()
 	inHour := p.FromHour == p.ToHour ||
@@ -62,7 +66,7 @@ func (p promo) discount(items []models.OrderItem, subtotal int64, now time.Time)
 }
 
 // bestPromo memilih satu diskon terbesar dari promo otomatis dan voucher yang diketik.
-func bestPromo(list []promo, code string, items []models.OrderItem, subtotal int64, now time.Time) (*promo, int64, error) {
+func bestPromo(list []promo, code string, items []models.OrderItem, subtotal int64, now time.Time, birthday string) (*promo, int64, error) {
 	var best *promo
 	var value int64
 	codeOK := code == ""
@@ -70,7 +74,7 @@ func bestPromo(list []promo, code string, items []models.OrderItem, subtotal int
 		if p.Code != "" && !strings.EqualFold(p.Code, code) {
 			continue
 		}
-		d := p.discount(items, subtotal, now)
+		d := p.discount(items, subtotal, now, birthday)
 		if p.Code != "" && d > 0 {
 			codeOK = true
 		}
@@ -85,13 +89,22 @@ func bestPromo(list []promo, code string, items []models.OrderItem, subtotal int
 }
 
 // promoTx dipakai di dalam transaksi: membaca promo dan mengembalikan penambah kuota.
-func (h H) promoTx(tx *firestore.Transaction, cafeID, code string, items []models.OrderItem, subtotal int64) (string, int64, func() error, error) {
+func (h H) promoTx(tx *firestore.Transaction, cafeID, code string, items []models.OrderItem, subtotal int64, phone string) (string, int64, func() error, error) {
 	none := func() error { return nil }
+	birthday := ""
+	if phone != "" {
+		if s, err := tx.Get(h.customerRef(cafeID, phone)); err == nil {
+			var m customer
+			if s.DataTo(&m) == nil {
+				birthday = m.Birthday
+			}
+		}
+	}
 	docs, err := tx.Documents(h.FB.Store.Collection(colPromos).Where("cafe_id", "==", cafeID)).GetAll()
 	if err != nil {
 		return "", 0, none, err
 	}
-	p, value, err := bestPromo(decode[promo](docs), code, items, subtotal, time.Now())
+	p, value, err := bestPromo(decode[promo](docs), code, items, subtotal, time.Now(), birthday)
 	if err != nil || p == nil {
 		return "", 0, none, err
 	}
@@ -107,6 +120,7 @@ func (h H) Quote(c *gin.Context) {
 		Code  string `json:"code" binding:"max=20"`
 		Channel string `json:"channel" binding:"omitempty,oneof=gofood grabfood shopeefood"`
 		Member  bool   `json:"member"`
+		Phone   string `json:"phone" binding:"omitempty,number,max=15"`
 		Items []struct {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
@@ -149,7 +163,16 @@ func (h H) Quote(c *gin.Context) {
 		fail(c, http.StatusInternalServerError, "gagal membaca promo")
 		return
 	}
-	p, value, err := bestPromo(decode[promo](docs), in.Code, items, subtotal, time.Now())
+	birthday := ""
+	if in.Phone != "" {
+		if s, err := h.customerRef(cafeID, in.Phone).Get(c); err == nil {
+			var m customer
+			if s.DataTo(&m) == nil {
+				birthday = m.Birthday
+			}
+		}
+	}
+	p, value, err := bestPromo(decode[promo](docs), in.Code, items, subtotal, time.Now(), birthday)
 	if err != nil {
 		fail(c, http.StatusConflict, err.Error())
 		return

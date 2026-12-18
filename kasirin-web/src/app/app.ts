@@ -75,7 +75,7 @@ export class App {
     { title: '8. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/hr', 'Karyawan & kinerja'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
     { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
     { title: '10. Online Order', links: [['/kasir/dapur', 'Layar dapur']] },
-    { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan']] },
+    { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel']] },
     { title: '12. Sistem', links: [['/owner/settings', 'Pengaturan'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit log'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring']] },
   ];
   url = signal('');

@@ -100,7 +100,7 @@ func (h H) CreateOrder(c *gin.Context) {
 			o.Items = append(o.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note})
 			o.Total += price * int64(it.Qty)
 		}
-		name, off, usePromo, err := h.promoTx(tx, cafe.ID, in.Voucher, o.Items, o.Total)
+		name, off, usePromo, err := h.promoTx(tx, cafe.ID, in.Voucher, o.Items, o.Total, "")
 		if err != nil {
 			return err
 		}

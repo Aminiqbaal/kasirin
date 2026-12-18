@@ -60,6 +60,9 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
         </div>
         @if (member(); as c) {
           <p>{{ c.name }} · {{ c.tier }} · {{ c.points }} poin</p>
+          @if (!c.birthday) {
+            <div class="flex gap-2"><input #nb type="date" aria-label="Tanggal lahir" /><button class="border px-2" (click)="saveBirthday(nb.value)">Simpan tanggal lahir</button></div>
+          }
           <input class="w-full rounded border p-2" type="number" min="0" [max]="c.points" placeholder="Tukar poin (1 poin = Rp100)" [value]="redeem() || ''" (input)="redeem.set(num($event))" />
           <select class="w-full" aria-label="Tukar hadiah" (change)="rewardId.set(val($event))">
             <option value="">Tanpa hadiah</option>
@@ -67,8 +70,8 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
           </select>
           @if (rewardId() && !rewardOff()) { <p class="text-sm text-red-600">Tambahkan menu hadiahnya ke keranjang.</p> }
         } @else if (phone_()) {
-          <div class="flex gap-2"><input #name class="grow rounded border p-2" placeholder="Nama pelanggan baru" />
-            <button class="rounded border px-3" (click)="register(name.value)">Daftarkan</button></div>
+          <div class="flex gap-2"><input #name class="grow rounded border p-2" placeholder="Nama pelanggan baru" /><input #bd type="date" aria-label="Tanggal lahir (opsional)" />
+            <button class="rounded border px-3" (click)="register(name.value, bd.value)">Daftarkan</button></div>
         }
         <input #code class="w-full" placeholder="Kode voucher" [value]="voucher()" (change)="voucher.set(code.value)" />
         @if (promo().discount) { <p class="text-emerald-700">{{ promo().name }}: −Rp{{ promo().discount.toLocaleString('id-ID') }}</p> }
@@ -144,7 +147,7 @@ export class Pos implements OnInit, OnDestroy {
       const member = !!this.member();
       this.promo.set({ discount: 0, name: '', subtotal: 0 });
       if (!items.length) return;
-      const request = this.http.post<{ discount: number; name: string; subtotal: number }>('/api/pos/quote', { items, code, channel, member }).subscribe({
+      const request = this.http.post<{ discount: number; name: string; subtotal: number }>('/api/pos/quote', { items, code, channel, member, phone: member ? this.phone_() : '' }).subscribe({
         next: (p) => { this.promo.set(p); this.message.set(''); },
         error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Promo gagal dihitung.'),
       });
@@ -172,7 +175,7 @@ export class Pos implements OnInit, OnDestroy {
   });
   phone_ = signal('');
   redeem = signal(0);
-  member = signal<{ name: string; points: number; debt?: number; tier?: string } | null>(null);
+  member = signal<{ name: string; points: number; debt?: number; tier?: string; birthday?: string } | null>(null);
   rewards = signal<{ id: string; name: string; points: number; type: string; amount: number; menu_id: string }[]>([]);
   rewardId = signal('');
   rewardOff = computed(() => {
@@ -274,6 +277,14 @@ export class Pos implements OnInit, OnDestroy {
     });
   }
 
+  saveBirthday(birthday: string) {
+    if (!birthday) return;
+    this.http.put(`/api/pos/customers/${this.phone_()}/birthday`, { birthday }).subscribe({
+      next: () => { this.member.update((m) => (m ? { ...m, birthday } : m)); this.message.set('Tanggal lahir tersimpan.'); },
+      error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal menyimpan.'),
+    });
+  }
+
   setPhone(v: string) {
     this.phone_.set(v.replace(/\D/g, ''));
     this.member.set(null);
@@ -289,8 +300,8 @@ export class Pos implements OnInit, OnDestroy {
     });
   }
 
-  register(name: string) {
-    this.http.post<{ name: string; points: number }>('/api/pos/customers', { phone: this.phone_(), name }).subscribe({
+  register(name: string, birthday = '') {
+    this.http.post<{ name: string; points: number }>('/api/pos/customers', { phone: this.phone_(), name, birthday }).subscribe({
       next: (c) => { this.member.set(c); this.message.set('Member terdaftar.'); },
       error: (e: HttpErrorResponse) => this.message.set(e.error?.error ?? 'Gagal mendaftar.'),
     });

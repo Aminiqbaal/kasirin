@@ -151,7 +151,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			}
 			order.CustomerPhone = in.Phone
 		}
-		name, off, usePromo, err := h.promoTx(tx, cafeID, in.Voucher, order.Items, order.Total)
+		name, off, usePromo, err := h.promoTx(tx, cafeID, in.Voucher, order.Items, order.Total, in.Phone)
 		if err != nil {
 			return err
 		}

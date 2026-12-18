@@ -15,13 +15,13 @@ func TestBestPromo(t *testing.T) {
 		{Type: "amount", Value: 30000, Code: "HEMAT", Min: 50000, Active: true},
 	}
 	now := time.Now()
-	if _, d, _ := bestPromo(list, "", items, 60000, now); d != 20000 {
+	if _, d, _ := bestPromo(list, "", items, 60000, now, ""); d != 20000 {
 		t.Fatalf("otomatis = %d, mau 20000", d)
 	}
-	if _, d, _ := bestPromo(list, "hemat", items, 60000, now); d != 30000 {
+	if _, d, _ := bestPromo(list, "hemat", items, 60000, now, ""); d != 30000 {
 		t.Fatalf("voucher = %d, mau 30000", d)
 	}
-	if _, _, err := bestPromo(list, "SALAH", items, 60000, now); err == nil {
+	if _, _, err := bestPromo(list, "SALAH", items, 60000, now, ""); err == nil {
 		t.Fatal("kode salah harus ditolak")
 	}
 }

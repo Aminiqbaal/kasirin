@@ -30,6 +30,7 @@ type customer struct {
 	Visits     int       `firestore:"visits" json:"visits"`
 	Debt       int64     `firestore:"debt" json:"debt"`
 	Tier       string    `firestore:"-" json:"tier"`
+	Birthday   string    `firestore:"birthday" json:"birthday"`
 	CreatedAt  time.Time `firestore:"created_at" json:"created_at"`
 }
 
@@ -78,13 +79,14 @@ func (h H) CreateCustomer(c *gin.Context) {
 	var in struct {
 		Phone string `json:"phone" binding:"required,number,min=8,max=15"`
 		Name  string `json:"name" binding:"required,max=60"`
+		Birthday string `json:"birthday" binding:"omitempty,datetime=2006-01-02"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
 		fail(c, http.StatusBadRequest, "isi nama dan nomor HP (8-15 angka)")
 		return
 	}
 	cafeID := middleware.User(c).CafeID
-	m := customer{CafeID: cafeID, Phone: in.Phone, Name: in.Name, CreatedAt: time.Now()}
+	m := customer{CafeID: cafeID, Phone: in.Phone, Name: in.Name, Birthday: in.Birthday, CreatedAt: time.Now()}
 	_, err := h.customerRef(cafeID, in.Phone).Create(c, m)
 	if status.Code(err) == codes.AlreadyExists {
 		fail(c, http.StatusConflict, "nomor sudah terdaftar")
