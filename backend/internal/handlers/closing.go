@@ -63,7 +63,14 @@ func (h H) PeriodAction(c *gin.Context) {
 	ref := h.FB.Store.Collection(colPeriods).Doc(u.CafeID + "_" + month)
 	if action == "reopen" {
 		_, err := ref.Update(c, []firestore.Update{{Path: "closed", Value: false}})
+		if err == nil {
+			err = h.deleteClosing(c, u.CafeID, month) // jurnal penutup dihapus agar periode bisa dikoreksi
+		}
 		done(c, err)
+		return
+	}
+	if h.periodClosed(c, u.CafeID, month) {
+		fail(c, http.StatusConflict, "periode ini sudah ditutup")
 		return
 	}
 	if month >= time.Now().In(wibZone).Format("2006-01") {
@@ -77,6 +84,9 @@ func (h H) PeriodAction(c *gin.Context) {
 	}
 	p := period{CafeID: u.CafeID, Month: month, Closed: true, ClosedBy: u.Name, ClosedAt: time.Now(), Balances: map[string]int64{}}
 	for _, l := range lines {
+		if l.Closing != "" {
+			continue
+		}
 		m := l.Date.In(wibZone).Format("2006-01")
 		if m > month {
 			continue
@@ -96,6 +106,9 @@ func (h H) PeriodAction(c *gin.Context) {
 	}
 	p.Profit = p.Revenue - p.Expense
 	_, err = ref.Set(c, p)
+	if err == nil {
+		err = h.writeClosing(c, u.CafeID, month, lines)
+	}
 	done(c, err)
 }
 

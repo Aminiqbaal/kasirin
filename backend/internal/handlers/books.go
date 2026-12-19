@@ -18,7 +18,7 @@ const colJournals = "journals"
 // Bagan akun. Digit pertama: 1 aset, 2 kewajiban, 3 modal, 4 pendapatan, 5/6 beban.
 var accounts = map[string]string{
 	"101": "Kas", "102": "Bank", "103": "Piutang ojek online", "104": "Piutang pelanggan", "120": "Persediaan",
-	"201": "Hutang supplier", "211": "Utang pajak", "301": "Modal", "401": "Penjualan",
+	"201": "Hutang supplier", "211": "Utang pajak", "301": "Modal", "302": "Laba ditahan", "401": "Penjualan",
 	"402": "Pendapatan lain", "501": "Harga pokok penjualan", "601": "Beban operasional", "602": "Beban komisi",
 }
 
@@ -29,6 +29,7 @@ type journal struct {
 	Debit  string    `firestore:"debit" json:"debit"`
 	Credit string    `firestore:"credit" json:"credit"`
 	Amount int64     `firestore:"amount" json:"amount"`
+	Closing string `firestore:"closing" json:"closing"` // bulan penutupan, kosong untuk jurnal biasa
 }
 
 func (h H) AddJournal(c *gin.Context) {
@@ -159,8 +160,10 @@ func (h H) Books(c *gin.Context) {
 		balance[l.Debit] += l.Amount
 		balance[l.Credit] -= l.Amount
 		if day >= from {
-			period[l.Debit] += l.Amount
-			period[l.Credit] -= l.Amount
+			if l.Closing == "" { // jurnal penutup tidak boleh menghapus angka laba rugi periodenya
+				period[l.Debit] += l.Amount
+				period[l.Credit] -= l.Amount
+			}
 			shown = append(shown, l)
 		}
 	}

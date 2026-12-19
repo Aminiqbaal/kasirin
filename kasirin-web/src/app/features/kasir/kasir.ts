@@ -10,6 +10,7 @@ import { AuthService } from '../../core/services/auth.service';
   template: `
     <main class="p-4">
       <p class="text-red-600">{{ error() }}</p>
+      <button class="chip" (click)="toggleSound()">Suara pesanan baru: {{ sound() ? 'aktif' : 'mati' }}</button>
       <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> <a class="ml-3 underline" routerLink="/kasir/riwayat">Riwayat / refund</a> <a class="ml-3 underline" routerLink="/kasir/absensi">Absensi</a> <a class="ml-3 underline" routerLink="/kasir/permintaan">Minta beli</a> <a class="ml-3 underline" routerLink="/kasir/piutang">Piutang</a> <a class="ml-3 underline" routerLink="/kasir/sdm">Cuti & slip</a> @if (kitchen()) { <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a> }
       <h2 class="text-xl font-bold">Meja</h2>
       <div class="my-3 grid grid-cols-3 gap-3 md:grid-cols-6">
@@ -53,6 +54,28 @@ export class Kasir implements OnInit, OnDestroy {
   orders = signal<Order[]>([]);
   error = signal('');
   kitchen = signal(false);
+  private firstLoad = true;
+  sound = signal((() => { try { return localStorage.getItem('kasirin.sound') !== 'off'; } catch { return true; } })());
+
+  toggleSound() {
+    const on = !this.sound();
+    this.sound.set(on);
+    try { localStorage.setItem('kasirin.sound', on ? 'on' : 'off'); } catch { /* abaikan */ }
+    if (on && 'Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+  }
+
+  private ping(n: number) {
+    if (!this.sound()) return;
+    try {
+      const ctx = new AudioContext();
+      const tone = ctx.createOscillator();
+      tone.frequency.value = 880;
+      tone.connect(ctx.destination);
+      tone.start();
+      setTimeout(() => { tone.stop(); void ctx.close(); }, 250);
+    } catch { /* browser menolak suara sebelum ada interaksi */ }
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('kaSIrin', { body: `${n} pesanan baru menunggu` });
+  }
   colors: Record<TableStatus, string> = {
     kosong: 'bg-slate-100', menunggu_pembayaran: 'bg-amber-200', terisi: 'bg-sky-200', selesai: 'bg-emerald-200',
   };
@@ -65,8 +88,12 @@ export class Kasir implements OnInit, OnDestroy {
     this.stops = [
       onSnapshot(query(collection(this.db, 'tables'), mine), (s) =>
         this.tables.set(s.docs.map((d) => d.data() as CafeTable).sort((a, b) => a.number.localeCompare(b.number))), locked),
-      onSnapshot(query(collection(this.db, 'orders'), mine, where('status', 'in', ['menunggu_pembayaran', 'diproses'])), (s) =>
-        this.orders.set(s.docs.map((d) => d.data() as Order)), locked),
+      onSnapshot(query(collection(this.db, 'orders'), mine, where('status', 'in', ['menunggu_pembayaran', 'diproses'])), (s) => {
+        const fresh = s.docChanges().filter((ch) => ch.type === 'added' && (ch.doc.data() as Order).status === 'menunggu_pembayaran').length;
+        if (!this.firstLoad && fresh) this.ping(fresh);
+        this.firstLoad = false;
+        this.orders.set(s.docs.map((d) => d.data() as Order));
+      }, locked),
     ];
   }
 

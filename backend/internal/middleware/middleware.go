@@ -40,6 +40,10 @@ func Auth(fb *firebase.Client) gin.HandlerFunc {
 			abort(c, http.StatusUnauthorized, "cabang berubah, silakan login ulang")
 			return
 		}
+		if id := c.GetHeader("X-Device-Id"); id != "" && u.Role != models.RoleSuperadmin && deviceBlocked(c, fb, u.UID, id) {
+			abort(c, http.StatusUnauthorized, "perangkat ini diblokir oleh owner")
+			return
+		}
 		c.Set("user", u)
 		c.Next()
 	}

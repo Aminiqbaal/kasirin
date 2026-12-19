@@ -29,6 +29,7 @@ type loginRecord struct {
 // RecordSession dipanggil klien setelah login berhasil. Login yang gagal terjadi di Firebase dan tidak tercatat di sini.
 func (h H) RecordSession(c *gin.Context) {
 	u := middleware.User(c)
+	h.touchDevice(c, u)
 	ua := c.GetHeader("User-Agent")
 	if len(ua) > 200 {
 		ua = ua[:200]

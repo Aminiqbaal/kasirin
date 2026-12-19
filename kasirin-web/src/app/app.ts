@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { Auth, onAuthStateChanged } from '@angular/fire/auth';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -22,6 +23,16 @@ type Group = { title: string; links: [string, string][] };
       <img src="/logo-icon.png" alt="" class="size-9" />
       <span class="grow text-xl font-extrabold text-navy">ka<span class="text-emerald-700">SI</span>rin</span>
       @if (role() && inApp()) {
+        <div class="relative">
+          <button class="chip" aria-label="Notifikasi" [attr.aria-expanded]="showAlerts()" (click)="showAlerts.set(!showAlerts())">🔔 {{ alerts().length }}</button>
+          @if (showAlerts()) {
+            <div class="absolute right-0 z-40 mt-2 w-80 max-w-[90vw] rounded-xl border bg-white p-2 shadow-lg">
+              @for (a of alerts(); track $index) {
+                <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-50" [class.text-red-600]="a.level === 'danger'" [routerLink]="a.link" (click)="showAlerts.set(false)">{{ a.text }}</a>
+              } @empty { <p class="p-3 text-sm">Tidak ada pemberitahuan.</p> }
+            </div>
+          }
+        </div>
         <a class="chip" routerLink="/akun">Ubah password</a>
         <button class="chip" (click)="logout()">Keluar</button>
       }
@@ -59,6 +70,9 @@ type Group = { title: string; links: [string, string][] };
 export class App {
   private router = inject(Router);
   private auth = inject(Auth);
+  private http = inject(HttpClient);
+  alerts = signal<{ level: string; text: string; link: string }[]>([]);
+  showAlerts = signal(false);
   pending = pending;
   role = signal('');
   inApp = signal(false);
@@ -76,14 +90,17 @@ export class App {
     { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
     { title: '10. Online Order', links: [['/kasir/dapur', 'Layar dapur']] },
     { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel']] },
-    { title: '12. Sistem', links: [['/owner/settings', 'Pengaturan'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit log'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring']] },
+    { title: '12. Sistem', links: [['/owner/settings', 'Pengaturan'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit log'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring'], ['/owner/devices', 'Perangkat']] },
   ];
   url = signal('');
   isOpen = (g: Group) => g.links.some((l) => this.url().startsWith(l[0]));
 
   constructor() {
-    onAuthStateChanged(this.auth, async (user) =>
-      this.role.set(user ? ((await user.getIdTokenResult()).claims['role'] as string) : ''));
+    onAuthStateChanged(this.auth, async (user) => {
+      this.role.set(user ? ((await user.getIdTokenResult()).claims['role'] as string) : '');
+      this.refreshAlerts();
+    });
+    setInterval(() => this.refreshAlerts(), 60_000);
     this.router.events.subscribe((e) => {
       if (e instanceof NavigationStart) this.navigating.set(true);
       if (e instanceof NavigationEnd || e instanceof NavigationCancel || e instanceof NavigationError) {
@@ -92,6 +109,11 @@ export class App {
         this.url.set(this.router.url);
       }
     });
+  }
+
+  refreshAlerts() {
+    if (this.role() !== 'owner' && this.role() !== 'kasir') { this.alerts.set([]); return; }
+    this.http.get<{ level: string; text: string; link: string }[]>('/api/pos/alerts').subscribe({ next: (a) => this.alerts.set(a), error: () => undefined });
   }
 
   toggle() {

@@ -45,6 +45,16 @@ interface Bank { lines: { key: string; date: string; note: string; amount: numbe
           } @empty { <p>Tidak ada mutasi bank.</p> }
         }
       </div>
+      <div class="card space-y-2 p-4">
+        <h2 class="!mt-0 font-bold">Impor rekening koran (CSV)</h2>
+        <p class="text-sm text-slate-500">Kolom: tanggal, keterangan, jumlah (masuk positif, keluar negatif) atau tanggal, keterangan, keluar, masuk. Pemisah koma atau titik koma. Mutasi dicocokkan otomatis dengan baris buku yang sama jumlahnya (selisih tanggal maks. 3 hari).</p>
+        <input #file type="file" accept=".csv,text/csv" aria-label="Berkas CSV" />
+        <button class="bg-emerald-700 px-4 py-2 text-white" (click)="importCsv(file)">Impor dan cocokkan</button>
+        @if (imported(); as r) {
+          <p class="text-sm">{{ r.matched }} dari {{ r.rows }} mutasi cocok otomatis.</p>
+          @for (u of r.unmatched; track $index) { <p class="text-sm text-red-600">Belum cocok: {{ u.date.slice(0, 10) }} · {{ u.desc }} · {{ rp(u.amount) }}</p> }
+        }
+      </div>
     </main>`,
 })
 export class Closing implements OnInit {
@@ -55,6 +65,7 @@ export class Closing implements OnInit {
   periods = signal<Period[]>([]);
   bank = signal<Bank | null>(null);
   statement = signal<number | null>(null);
+  imported = signal<{ rows: number; matched: number; unmatched: { date: string; desc: string; amount: number }[] } | null>(null);
   message = signal('');
   range = { from: this.first, to: this.today };
   difference = computed(() => (this.statement() ?? 0) - (this.bank()?.cleared ?? 0));
@@ -93,6 +104,14 @@ export class Closing implements OnInit {
   load(from: string, to: string) {
     this.range = { from, to };
     this.http.get<Bank>('/api/owner/books', { params: { from, to, account: '102' } }).subscribe({ next: (b) => this.bank.set(b), error: this.onError });
+  }
+
+  async importCsv(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (!file) return;
+    this.http.post<{ rows: number; matched: number; unmatched: { date: string; desc: string; amount: number }[] }>('/api/owner/bank/import', { csv: await file.text() }).subscribe({
+      next: (r) => { this.imported.set(r); this.load(this.range.from, this.range.to); }, error: this.onError,
+    });
   }
 
   clear(key: string, cleared: boolean) {

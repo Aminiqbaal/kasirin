@@ -34,10 +34,23 @@ export class AuthService {
   logout = () => signOut(this.auth);
 }
 
+export function deviceId(): string {
+  try {
+    let id = localStorage.getItem('kasirin.device');
+    if (!id) {
+      id = crypto.randomUUID().replaceAll('-', '');
+      localStorage.setItem('kasirin.device', id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}
+
 export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
   const user = inject(Auth).currentUser;
   if (!user || !req.url.startsWith('/api/')) return next(req);
   return from(user.getIdToken()).pipe(
-    switchMap((t) => next(req.clone({ setHeaders: { Authorization: `Bearer ${t}` } }))),
+    switchMap((t) => next(req.clone({ setHeaders: { Authorization: `Bearer ${t}`, ...(deviceId() ? { 'X-Device-Id': deviceId() } : {}) } }))),
   );
 };
