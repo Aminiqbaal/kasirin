@@ -49,7 +49,7 @@ func (h H) Export(c *gin.Context) {
 			at := o.PaidAt.In(wibZone).Format("2006-01-02 15:04")
 			head.Rows = append(head.Rows, []any{at, o.ID, o.TableNumber, o.PaymentMethod, names[o.PaidBy], o.Discount, o.Service, o.Tax, o.Total, o.CustomerPhone, o.Promo})
 			for _, it := range o.Items {
-				items.Rows = append(items.Rows, []any{o.ID, at, it.Name, it.Qty, it.Price, it.Price * int64(it.Qty)})
+				items.Rows = append(items.Rows, []any{o.ID, at, it.Name, it.Qty, it.Price, it.Price*int64(it.Qty) - it.Discount})
 			}
 		}
 		sheets = []sheet{head, items}

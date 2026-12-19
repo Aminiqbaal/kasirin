@@ -37,6 +37,8 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			Note   string `json:"note" binding:"max=150"`
 			Variant string `json:"variant" binding:"max=30"`
 			Serials []string `json:"serials" binding:"max=100,dive,max=40"`
+			Price int64 `json:"price" binding:"min=0,max=100000000"`
+			DiscountPct int `json:"discount_pct" binding:"min=0,max=100"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -121,8 +123,23 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				return errors.New(m.Name + " tidak memakai nomor seri")
 			}
 			price = applyPrice(prices, it.MenuID, m.Price, price)
-			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note, Serials: it.Serials})
-			order.Total += price * int64(it.Qty)
+			listPrice := int64(0)
+			if it.Price > 0 {
+				if denied(c, "harga") {
+					return errors.New("Anda tidak diizinkan mengubah harga")
+				}
+				listPrice, price = price, it.Price
+			}
+			disc := int64(0)
+			if it.DiscountPct > 0 {
+				if denied(c, "diskon") {
+					return errors.New("Anda tidak diizinkan memberi diskon")
+				}
+				disc = lineDiscount(price, it.Qty, it.DiscountPct)
+			}
+			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note,
+				Serials: it.Serials, ListPrice: listPrice, Discount: disc})
+			order.Total += price*int64(it.Qty) - disc
 		}
 		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {
 			return errors.New("tukar poin hanya untuk member yang membayar tunai atau debit")

@@ -125,6 +125,8 @@ func (h H) Quote(c *gin.Context) {
 			MenuID string `json:"menu_id" binding:"required,alphanum"`
 			Qty    int    `json:"qty" binding:"min=1,max=100"`
 			Variant string `json:"variant" binding:"max=30"`
+			Price int64 `json:"price" binding:"min=0,max=100000000"`
+			DiscountPct int `json:"discount_pct" binding:"min=0,max=100"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -155,8 +157,23 @@ func (h H) Quote(c *gin.Context) {
 			return
 		}
 		price = applyPrice(prices, it.MenuID, m.Price, price)
-		items = append(items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty})
-		subtotal += price * int64(it.Qty)
+		if it.Price > 0 {
+			if denied(c, "harga") {
+				fail(c, http.StatusForbidden, "Anda tidak diizinkan mengubah harga")
+				return
+			}
+			price = it.Price
+		}
+		disc := int64(0)
+		if it.DiscountPct > 0 {
+			if denied(c, "diskon") {
+				fail(c, http.StatusForbidden, "Anda tidak diizinkan memberi diskon")
+				return
+			}
+			disc = lineDiscount(price, it.Qty, it.DiscountPct)
+		}
+		items = append(items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Discount: disc})
+		subtotal += price*int64(it.Qty) - disc
 	}
 	docs, err := h.FB.Store.Collection(colPromos).Where("cafe_id", "==", cafeID).Documents(c).GetAll()
 	if err != nil {

@@ -44,7 +44,11 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
                   @for (v of l.menu.variants; track v.name) { <option [value]="v.name" [selected]="chosen()[l.menu.id] === v.name">{{ v.name }}</option> }
                 </select>
               }
-              @if (l.menu.track_serial) { <input class="mt-1 block w-full" [placeholder]="'Nomor seri, pisahkan koma (' + l.qty + ' unit)'" (input)="setSerials(l.menu.id, val($event))" /> }</span>
+              @if (l.menu.track_serial) { <input class="mt-1 block w-full" [placeholder]="'Nomor seri, pisahkan koma (' + l.qty + ' unit)'" (input)="setSerials(l.menu.id, val($event))" /> }
+              <details class="mt-1 text-sm"><summary class="cursor-pointer text-slate-500">Harga / diskon</summary>
+                <input class="w-28" type="number" min="1" placeholder="Harga baru" (input)="setLine(l.menu.id, 'price', num($event))" />
+                <input class="w-24" type="number" min="0" max="100" placeholder="Diskon %" (input)="setLine(l.menu.id, 'pct', num($event))" />
+              </details></span>
             <button class="size-9 rounded border" (click)="add(l.menu.id, -1)">−</button>{{ l.qty }}
             <button class="size-9 rounded border" (click)="add(l.menu.id, 1)">+</button>
           </div>
@@ -131,6 +135,15 @@ export class Pos implements OnInit, OnDestroy {
   setPart(method: string, amount: number) { this.parts.update((p) => ({ ...p, [method]: amount })); }
   chosen = signal<Record<string, string>>({});
   serialText = signal<Record<string, string>>({});
+  lineEdits = signal<Record<string, { price: number; pct: number }>>({});
+  setLine(id: string, field: 'price' | 'pct', value: number) {
+    this.lineEdits.update((e) => ({ ...e, [id]: { ...(e[id] ?? { price: 0, pct: 0 }), [field]: value } }));
+  }
+  lineTotal = (l: { menu: MenuItem; qty: number }) => {
+    const e = this.lineEdits()[l.menu.id];
+    const unit = e?.price ? e.price : l.menu.price + this.delta(l.menu);
+    return unit * l.qty - Math.floor((unit * l.qty * (e?.pct ?? 0)) / 100);
+  };
   setSerials(id: string, text: string) { this.serialText.update((s) => ({ ...s, [id]: text })); }
   serialList = (id: string) => (this.serialText()[id] ?? '').split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
   pick(id: string, variant: string) { this.chosen.update((c) => ({ ...c, [id]: variant })); }
@@ -141,7 +154,7 @@ export class Pos implements OnInit, OnDestroy {
   constructor() {
     // hitung ulang diskon setiap keranjang atau kode voucher berubah
     effect((onCleanup) => {
-      const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty, variant: this.chosen()[menu_id] ?? '' }));
+      const items = Object.entries(this.qty()).filter(([, q]) => q > 0).map(([menu_id, qty]) => ({ menu_id, qty, variant: this.chosen()[menu_id] ?? '', price: this.lineEdits()[menu_id]?.price || 0, discount_pct: this.lineEdits()[menu_id]?.pct || 0 }));
       const code = this.voucher().trim();
       const channel = this.channel();
       const member = !!this.member();
@@ -167,7 +180,7 @@ export class Pos implements OnInit, OnDestroy {
   shown = computed(() => this.menus().filter((m) =>
     `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
-  base = computed(() => Math.max(0, (this.promo().subtotal || this.cart().reduce((s, l) => s + (l.menu.price + this.delta(l.menu)) * l.qty, 0)) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
+  base = computed(() => Math.max(0, (this.promo().subtotal || this.cart().reduce((s, l) => s + this.lineTotal(l), 0)) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
   rates = signal({ service: 0, tax: 0 });
   total = computed(() => {
     const service = Math.floor((this.base() * this.rates().service) / 100);
@@ -239,13 +252,14 @@ export class Pos implements OnInit, OnDestroy {
   add(id: string, n: number) {
     this.qr.set('');
     this.qty.update((q) => ({ ...q, [id]: Math.min(100, Math.max(0, (q[id] ?? 0) + n)) }));
+    if (!this.qty()[id]) this.lineEdits.update((e) => { const { [id]: removed, ...rest } = e; void removed; return rest; });
   }
 
   pay(payment_method: PaymentMethod) {
     this.busy.set(true);
     this.message.set('Menyimpan...');
     this.qr.set('');
-    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '', serials: this.serialList(l.menu.id) }));
+    const items = this.cart().map((l) => ({ menu_id: l.menu.id, qty: l.qty, variant: this.chosen()[l.menu.id] ?? '', serials: this.serialList(l.menu.id), price: this.lineEdits()[l.menu.id]?.price || 0, discount_pct: this.lineEdits()[l.menu.id]?.pct || 0 }));
     const body = { items, payment_method, voucher: this.voucher().trim(), reward_id: this.rewardId(), channel: this.channel(), channel_ref: this.channel() ? this.channelRef : '', table: this.table(), discount: this.discount(),
       cash_received: payment_method === 'tunai' ? this.cash() : 0,
       customer_phone: this.member() ? this.phone_() : '', payments: payment_method === 'split' ? this.partList() : [], redeem_points: this.redeem() };
@@ -264,6 +278,7 @@ export class Pos implements OnInit, OnDestroy {
         this.cash.set(0);
         this.table.set('');
         this.serialText.set({});
+        this.lineEdits.set({});
         this.rewardId.set('');
         this.parts.set({});
         this.voucher.set('');

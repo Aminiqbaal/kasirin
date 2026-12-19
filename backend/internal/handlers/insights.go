@@ -111,7 +111,7 @@ func (h H) Insights(c *gin.Context) {
 		}
 		bump(staff, names[o.PaidBy], 1, o.Total, 0)
 		for _, it := range o.Items {
-			rev, cost := it.Price*int64(it.Qty), costs[it.MenuID]*int64(it.Qty)
+			rev, cost := it.Price*int64(it.Qty)-it.Discount, costs[it.MenuID]*int64(it.Qty)
 			cogs += cost
 			bump(products, it.Name, int64(it.Qty), rev, cost)
 			cat := menus[it.MenuID].Category

@@ -114,6 +114,9 @@ func Receipt(ctx context.Context, cafe models.Cafe, o models.Order, width float6
 				text("  * "+it.Note, "I", "L")
 			}
 			text(strconv.Itoa(it.Qty)+" x "+rupiah(it.Price)+" = "+rupiah(it.Price*int64(it.Qty)), "", "R")
+			if it.Discount > 0 {
+				text("  diskon -"+rupiah(it.Discount), "I", "R")
+			}
 		}
 		line()
 		if o.Discount > 0 {

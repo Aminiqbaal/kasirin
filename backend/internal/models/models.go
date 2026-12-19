@@ -160,6 +160,8 @@ type OrderItem struct {
 	Qty    int    `firestore:"qty" json:"qty"`
 	Note   string `firestore:"note" json:"note"`
 	Serials []string `firestore:"serials" json:"serials"`
+	ListPrice int64 `firestore:"list_price" json:"list_price"` // harga sebelum diubah kasir, 0 bila tidak diubah
+	Discount int64 `firestore:"discount" json:"discount"` // potongan baris ini (Rp)
 }
 
 // orders/{id}
