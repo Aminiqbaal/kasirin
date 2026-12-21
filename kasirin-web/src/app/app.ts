@@ -79,16 +79,15 @@ export class App {
   navigating = signal(true);
   open = signal(saved());
   groups: Group[] = [
-    { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard'], ['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel']] },
+    { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard'], ['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel'], ['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
     { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan'], ['/kasir/dapur', 'Layar dapur']] },
     { title: '3. Master Data', links: [['/owner/manage', 'Menu, meja & kasir'], ['/owner/prices', 'Daftar harga']] },
     { title: '4. Inventory', links: [['/owner/stock', 'Stok menu'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/reorder', 'Stok maks & pesan ulang'], ['/owner/serials', 'Nomor seri'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/opname', 'Opname & transfer']] },
     { title: '5. Pembelian', links: [['/kasir/permintaan', 'Permintaan pembelian'], ['/owner/purchasing', 'PO, retur & hutang']] },
-    { title: '6. Keuangan & Akuntansi', links: [['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
-    { title: '7. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward'], ['/owner/campaigns', 'Analitik kampanye']] },
-    { title: '8. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/hr', 'Karyawan & kinerja'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
-    { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
-    { title: '10. Setting', links: [['/owner/sistem', 'Pusat sistem'], ['/owner/settings', 'Pengaturan toko'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit & login'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/devices', 'Perangkat'], ['/owner/monitor', 'Monitoring']] },
+    { title: '6. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward'], ['/owner/campaigns', 'Analitik kampanye']] },
+    { title: '7. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/hr', 'Karyawan & kinerja'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
+    { title: '8. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
+    { title: '9. Setting', links: [['/owner/sistem', 'Pusat sistem'], ['/owner/settings', 'Pengaturan toko'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit & login'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/devices', 'Perangkat'], ['/owner/monitor', 'Monitoring']] },
   ];
   url = signal('');
   isOpen = (g: Group) => g.links.some((l) => this.url().startsWith(l[0]));
