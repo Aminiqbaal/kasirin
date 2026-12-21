@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"strconv"
 	"context"
 	"net/http"
 	"time"
@@ -98,6 +99,10 @@ func (h H) CreateKasir(c *gin.Context) {
 		return
 	}
 	cafeID := middleware.User(c).CafeID
+	if min := h.minPassword(c, cafeID); len(in.Password) < min {
+		fail(c, http.StatusBadRequest, "password minimal "+strconv.Itoa(min)+" karakter")
+		return
+	}
 	uid, err := h.createAccount(c, in.account, in.Name, models.RoleKasir, cafeID)
 	if err != nil {
 		fail(c, http.StatusConflict, "gagal membuat akun: "+err.Error())
@@ -137,6 +142,10 @@ func (h H) UpdateKasir(c *gin.Context) {
 	}
 	ref, ok := h.ownKasir(c)
 	if !ok {
+		return
+	}
+	if min := h.minPassword(c, middleware.User(c).CafeID); in.Password != "" && len(in.Password) < min {
+		fail(c, http.StatusBadRequest, "password minimal "+strconv.Itoa(min)+" karakter")
 		return
 	}
 	change := (&auth.UserToUpdate{}).DisplayName(in.Name).Disabled(!*in.Active)

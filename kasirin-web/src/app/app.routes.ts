@@ -67,6 +67,8 @@ export const routes: Routes = [
     loadComponent: () => import('./features/devices/devices').then((m) => m.Devices) },
   { path: 'owner/campaigns', canActivate: [roleGuard('owner'), activeGuard],
     loadComponent: () => import('./features/campaigns/campaigns').then((m) => m.Campaigns) },
+  { path: 'owner/sistem', canActivate: [roleGuard('owner'), activeGuard],
+    loadComponent: () => import('./features/system/system').then((m) => m.SystemHub) },
   { path: 'akun', canActivate: [roleGuard('superadmin', 'owner', 'kasir')],
     loadComponent: () => import('./features/account/account').then((m) => m.Account) },
   { path: 'kasir/dapur', canActivate: [roleGuard('kasir', 'owner'), activeGuard],

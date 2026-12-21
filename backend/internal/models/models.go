@@ -117,6 +117,8 @@ type User struct {
 	Name      string    `firestore:"name" json:"name"`
 	Role      Role      `firestore:"role" json:"role"`
 	Denied    []string  `firestore:"denied" json:"denied"`
+	RoleID    string    `firestore:"role_id" json:"role_id"`
+	Menus     []string  `firestore:"menus" json:"menus"`
 	CafeID    string    `firestore:"cafe_id" json:"cafe_id"` // kosong untuk superadmin
 	Active    bool      `firestore:"active" json:"active"`
 	CreatedAt time.Time `firestore:"created_at" json:"created_at"`

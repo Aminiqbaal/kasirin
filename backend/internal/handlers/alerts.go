@@ -38,7 +38,7 @@ func (h H) Alerts(c *gin.Context) {
 		}
 	}
 	if u.Role != models.RoleOwner {
-		c.JSON(http.StatusOK, out)
+		c.JSON(http.StatusOK, h.filterAlerts(c, u.UID, out))
 		return
 	}
 
@@ -126,5 +126,5 @@ func (h H) Alerts(c *gin.Context) {
 			}
 		}
 	}
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, h.filterAlerts(c, u.UID, out))
 }

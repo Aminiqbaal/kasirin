@@ -11,7 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
     <main class="p-4">
       <p class="text-red-600">{{ error() }}</p>
       <button class="chip" (click)="toggleSound()">Suara pesanan baru: {{ sound() ? 'aktif' : 'mati' }}</button>
-      <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> <a class="ml-3 underline" routerLink="/kasir/riwayat">Riwayat / refund</a> <a class="ml-3 underline" routerLink="/kasir/absensi">Absensi</a> <a class="ml-3 underline" routerLink="/kasir/permintaan">Minta beli</a> <a class="ml-3 underline" routerLink="/kasir/piutang">Piutang</a> <a class="ml-3 underline" routerLink="/kasir/sdm">Cuti & slip</a> @if (kitchen()) { <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a> }
+      @if (show('pos')) { <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> } @if (show('shift')) { <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> } @if (show('riwayat')) { <a class="ml-3 underline" routerLink="/kasir/riwayat">Riwayat / refund</a> } @if (show('absensi')) { <a class="ml-3 underline" routerLink="/kasir/absensi">Absensi</a> } @if (show('permintaan')) { <a class="ml-3 underline" routerLink="/kasir/permintaan">Minta beli</a> } @if (show('piutang')) { <a class="ml-3 underline" routerLink="/kasir/piutang">Piutang</a> } @if (show('sdm')) { <a class="ml-3 underline" routerLink="/kasir/sdm">Cuti & slip</a> } @if (kitchen()) { @if (show('dapur')) { <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a> } }
       <h2 class="text-xl font-bold">Meja</h2>
       <div class="my-3 grid grid-cols-3 gap-3 md:grid-cols-6">
         @for (t of tables(); track t.id) {
@@ -54,6 +54,8 @@ export class Kasir implements OnInit, OnDestroy {
   orders = signal<Order[]>([]);
   error = signal('');
   kitchen = signal(false);
+  menus = signal<string[]>([]);
+  show = (m: string) => this.menus().length === 0 || this.menus().includes(m);
   private firstLoad = true;
   sound = signal((() => { try { return localStorage.getItem('kasirin.sound') !== 'off'; } catch { return true; } })());
 
@@ -81,6 +83,7 @@ export class Kasir implements OnInit, OnDestroy {
   };
 
   async ngOnInit() {
+    this.http.get<{ menus: string[] | null }>('/api/pos/me').subscribe({ next: (r) => this.menus.set(r.menus ?? []) });
     const cafe = (await this.auth.claims())!.cafe_id;
     const locked = () => this.error.set('Data tidak bisa dibaca. Periksa status langganan kafe.');
     const mine = where('cafe_id', '==', cafe);

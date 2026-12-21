@@ -90,7 +90,7 @@ export class App {
     { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
     { title: '10. Online Order', links: [['/kasir/dapur', 'Layar dapur']] },
     { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel']] },
-    { title: '12. Sistem', links: [['/owner/settings', 'Pengaturan'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit log'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/monitor', 'Monitoring'], ['/owner/devices', 'Perangkat']] },
+    { title: '12. Sistem', links: [['/owner/sistem', 'Pusat sistem'], ['/owner/settings', 'Pengaturan toko'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit & login'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/devices', 'Perangkat'], ['/owner/monitor', 'Monitoring']] },
   ];
   url = signal('');
   isOpen = (g: Group) => g.links.some((l) => this.url().startsWith(l[0]));
