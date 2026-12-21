@@ -104,7 +104,7 @@ func (h H) CreateOrder(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		o.Promo, o.Discount = name, off
+		o.Promo, o.Discount, o.PromoOff = name, off, off
 		o.Total -= off
 		applyCharges(&o, cafe)
 		if _, err := h.stockSale(tx, cafe.ID, ref.ID, o.Items, true); err != nil {
@@ -144,12 +144,12 @@ func (h H) OrderAction(c *gin.Context) {
 		}
 		var changes []firestore.Update
 		var tableStatus string
-		var earned int64
+		var earned, fifo int64
 		sale := func() error { return nil }
 		switch {
 		case action == "confirm" && o.Status == "menunggu_pembayaran":
 			// Uang sudah diterima, jadi stok boleh minus untuk dikoreksi owner.
-			if sale, err = h.stockSale(tx, cafeID, ref.ID, o.Items, false); err != nil {
+			if sale, fifo, err = h.stockSaleCost(tx, cafeID, ref.ID, o.Items, false); err != nil {
 				return err
 			}
 			if o.CustomerPhone != "" {
@@ -178,7 +178,7 @@ func (h H) OrderAction(c *gin.Context) {
 		if err := sale(); err != nil {
 			return err
 		}
-		changes = append(changes, firestore.Update{Path: "points_earned", Value: earned})
+		changes = append(changes, firestore.Update{Path: "points_earned", Value: earned}, firestore.Update{Path: "fifo_cost", Value: fifo})
 		if err := tx.Update(ref, changes); err != nil {
 			return err
 		}

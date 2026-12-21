@@ -28,8 +28,10 @@ type stockBatch struct {
 }
 
 type cut struct {
-	ID   string
-	Left int
+	ID    string
+	Left  int
+	Taken int
+	Cost  float64 // harga modal per satuan batch ini
 }
 
 // planFIFO: yang paling dekat kedaluwarsa dipakai dulu (FEFO), lalu yang paling lama diterima. Tanpa tanggal kedaluwarsa dipakai terakhir.
@@ -50,20 +52,28 @@ func planFIFO(list []stockBatch, qty int) []cut {
 			break
 		}
 		take := min(qty, b.Qty)
-		cuts = append(cuts, cut{b.ID, b.Qty - take})
+		cuts = append(cuts, cut{b.ID, b.Qty - take, take, b.UnitCost})
 		qty -= take
 	}
 	return cuts
 }
 
-// takeFIFO membaca batch bahan lalu mengembalikan penulis pengurangannya. Stok tanpa batch tidak ikut berkurang di sini.
-func (h H) takeFIFO(tx *firestore.Transaction, cafeID, ingredientID string, qty int) (func() error, error) {
+// takeFIFOCost membaca batch, mengembalikan penulis pengurangannya dan biaya pengambilan menurut harga tiap batch.
+// Bagian yang tidak punya batch dihargai dengan fallback (harga rata-rata bahan).
+func (h H) takeFIFOCost(tx *firestore.Transaction, cafeID, ingredientID string, qty int, fallback float64) (func() error, int64, error) {
+	noop := func() error { return nil }
 	col := h.FB.Store.Collection(colBatches)
 	docs, err := tx.Documents(col.Where("cafe_id", "==", cafeID).Where("ingredient_id", "==", ingredientID)).GetAll()
 	if err != nil || qty <= 0 {
-		return func() error { return nil }, err
+		return noop, 0, err
 	}
 	cuts := planFIFO(decode[stockBatch](docs), qty)
+	var cost float64
+	got := 0
+	for _, x := range cuts {
+		cost, got = cost+float64(x.Taken)*x.Cost, got+x.Taken
+	}
+	cost += float64(qty-got) * fallback
 	return func() error {
 		for _, x := range cuts {
 			var err error
@@ -77,7 +87,12 @@ func (h H) takeFIFO(tx *firestore.Transaction, cafeID, ingredientID string, qty 
 			}
 		}
 		return nil
-	}, nil
+	}, int64(math.Round(cost)), nil
+}
+
+func (h H) takeFIFO(tx *firestore.Transaction, cafeID, ingredientID string, qty int) (func() error, error) {
+	w, _, err := h.takeFIFOCost(tx, cafeID, ingredientID, qty, 0)
+	return w, err
 }
 
 func (h H) Batches(c *gin.Context) {

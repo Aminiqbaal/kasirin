@@ -22,6 +22,7 @@ type serial struct {
 	CafeID     string    `firestore:"cafe_id" json:"-"`
 	MenuID     string    `firestore:"menu_id" json:"menu_id"`
 	Serial     string    `firestore:"serial" json:"serial"`
+	Kind       string    `firestore:"kind" json:"kind"` // kosong = menu, "bahan" = bahan baku
 	Status     string    `firestore:"status" json:"status"` // tersedia | terjual
 	OrderID    string    `firestore:"order_id" json:"order_id"`
 	ReceivedAt time.Time `firestore:"received_at" json:"received_at"`
@@ -46,30 +47,28 @@ func validSerials(list []string) error {
 func (h H) SerialsData(c *gin.Context) {
 	cafeID := middleware.User(c).CafeID
 	menus, e1 := h.FB.Store.Collection(models.ColMenus).Where("cafe_id", "==", cafeID).Documents(c).GetAll()
-	if e1 != nil {
-		fail(c, http.StatusInternalServerError, "gagal memuat menu")
+	materials, _, e2 := h.kitchenData(c, cafeID)
+	if e1 != nil || e2 != nil {
+		fail(c, http.StatusInternalServerError, "gagal memuat data")
 		return
 	}
-	out := []gin.H{}
+	out, ings, names := []gin.H{}, []gin.H{}, map[string]string{}
 	for _, m := range decode[models.Menu](menus) {
 		out = append(out, gin.H{"id": m.ID, "name": m.Name, "track_serial": m.TrackSerial, "stock": m.Stock})
+		names[m.ID] = m.Name
 	}
-	result := gin.H{"menus": out}
+	for _, m := range materials {
+		names[m.ID] = m.Name
+		if m.Unit == "pcs" {
+			ings = append(ings, gin.H{"id": m.ID, "name": m.Name, "track_serial": m.TrackSerial, "stock": m.Stock})
+		}
+	}
+	result := gin.H{"menus": out, "ingredients": ings}
 	if q := c.Query("q"); q != "" {
-		docs, err := h.FB.Store.Collection(colSerials).Where("cafe_id", "==", cafeID).Where("serial", "==", q).Documents(c).GetAll()
+		found, err := h.serialLookup(c, cafeID, q, names)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, "gagal mencari nomor seri")
 			return
-		}
-		found := []gin.H{}
-		for _, s := range decode[serial](docs) {
-			name := ""
-			for _, m := range out {
-				if m["id"] == s.MenuID {
-					name = m["name"].(string)
-				}
-			}
-			found = append(found, gin.H{"menu": name, "serial": s.Serial, "status": s.Status, "order_id": s.OrderID, "sold_at": s.SoldAt})
 		}
 		result["found"] = found
 	}

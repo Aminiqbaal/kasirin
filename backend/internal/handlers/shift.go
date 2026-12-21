@@ -203,6 +203,7 @@ func (h H) CashFlow(c *gin.Context) {
 		return d >= from && d <= to
 	}
 	costs, cerr := h.costMap(c, cafe)
+	recipe, bundle, _ := h.cogsSets(c, cafe)
 	if cerr != nil {
 		fail(c, http.StatusInternalServerError, "gagal memuat harga modal")
 		return
@@ -214,9 +215,7 @@ func (h H) CashFlow(c *gin.Context) {
 			tax += o.Tax
 			commission += o.Commission
 			credit += o.Credit
-			for _, it := range o.Items {
-				cogs += costs[it.MenuID] * int64(it.Qty)
-			}
+			cogs += orderCOGS(o, costs, recipe, bundle)
 		}
 	}
 	entries := []entry{}

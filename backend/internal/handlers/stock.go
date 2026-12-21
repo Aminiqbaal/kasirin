@@ -46,9 +46,14 @@ func (h H) writeStock(tx *firestore.Transaction, ref *firestore.DocumentRef, m m
 		Delta: delta, Balance: balance, Note: note, CreatedAt: time.Now()})
 }
 
-// stockSale membaca stok dulu (syarat transaksi), lalu mengembalikan fungsi penulisnya.
-// strict menolak penjualan bila stok kurang.
 func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []models.OrderItem, strict bool) (func() error, error) {
+	w, _, err := h.stockSaleCost(tx, cafeID, orderID, items, strict)
+	return w, err
+}
+
+// stockSaleCost membaca stok dulu (syarat transaksi), lalu mengembalikan fungsi penulisnya dan biaya bahan baku (FIFO).
+// strict menolak penjualan bila stok kurang.
+func (h H) stockSaleCost(tx *firestore.Transaction, cafeID, orderID string, items []models.OrderItem, strict bool) (func() error, int64, error) {
 	qty := map[string]int{}
 	for _, it := range items {
 		qty[it.MenuID] += it.Qty
@@ -59,28 +64,28 @@ func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []
 		ref := h.FB.Store.Collection(models.ColMenus).Doc(id)
 		snap, err := tx.Get(ref)
 		if status.Code(err) == codes.NotFound {
-			continue // menu sudah dihapus
+			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		var m models.Menu
 		if err := snap.DataTo(&m); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if !m.TrackStock || m.CafeID != cafeID {
 			continue
 		}
 		if strict && m.Stock < n {
-			return nil, fmt.Errorf("stok %s tinggal %d", m.Name, m.Stock)
+			return nil, 0, fmt.Errorf("stok %s tinggal %d", m.Name, m.Stock)
 		}
 		writes = append(writes, func() error {
 			return h.writeStock(tx, ref, m, "penjualan", -n, orderID)
 		})
 	}
-	bahan, err := h.ingredientSale(tx, cafeID, orderID, qty, strict)
+	bahan, cost, err := h.ingredientSaleCost(tx, cafeID, orderID, qty, strict)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	writes = append(writes, bahan)
 	return func() error {
@@ -90,7 +95,7 @@ func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []
 			}
 		}
 		return nil
-	}, nil
+	}, cost, nil
 }
 
 func (h H) AdjustStock(c *gin.Context) {

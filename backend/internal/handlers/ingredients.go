@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"sort"
 	"fmt"
 	"math"
 	"net/http"
@@ -35,6 +36,7 @@ type ingredient struct {
 	UnitCost float64 `firestore:"unit_cost" json:"unit_cost"`
 	ReorderPoint int `firestore:"reorder_point" json:"reorder_point"`
 	MaxStock int `firestore:"max_stock" json:"max_stock"`
+	TrackSerial bool `firestore:"track_serial" json:"track_serial"`
 }
 
 type recipeItem struct {
@@ -156,8 +158,14 @@ func (h H) SaveRecipe(c *gin.Context) {
 	done(c, err)
 }
 
-// ingredientSale membaca resep dan stok bahan, lalu mengembalikan fungsi penulisnya.
 func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sold map[string]int, strict bool) (func() error, error) {
+	w, _, err := h.ingredientSaleCost(tx, cafeID, orderID, sold, strict)
+	return w, err
+}
+
+// ingredientSaleCost membaca resep dan stok bahan, memotong batch (FIFO) serta nomor seri bila bahan dilacak,
+// lalu mengembalikan penulisnya dan biaya bahan baku menurut batch yang terpakai.
+func (h H) ingredientSaleCost(tx *firestore.Transaction, cafeID, orderID string, sold map[string]int, strict bool) (func() error, int64, error) {
 	need := map[string]int{}
 	for menuID, n := range sold {
 		snap, err := tx.Get(h.FB.Store.Collection(colRecipes).Doc(menuID))
@@ -165,11 +173,11 @@ func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sol
 			continue
 		}
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		var r recipe
 		if err := snap.DataTo(&r); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		for _, it := range r.Items {
 			if r.CafeID == cafeID {
@@ -177,27 +185,42 @@ func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sol
 			}
 		}
 	}
+	ids := make([]string, 0, len(need))
+	for id := range need {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
 	found := []ingredient{}
 	takes := []func() error{}
-	for id := range need {
+	var cost int64
+	for _, id := range ids {
 		snap, err := tx.Get(h.FB.Store.Collection(colIngredients).Doc(id))
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		var i ingredient
 		if err := snap.DataTo(&i); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if strict && i.Stock < need[id] {
-			return nil, fmt.Errorf("bahan %s tidak cukup", i.Name)
+			return nil, 0, fmt.Errorf("bahan %s tidak cukup", i.Name)
 		}
 		found = append(found, i)
-		if need[id] > 0 {
-			take, err := h.takeFIFO(tx, cafeID, id, need[id])
+		if need[id] <= 0 {
+			continue
+		}
+		take, c, err := h.takeFIFOCost(tx, cafeID, id, need[id], i.UnitCost)
+		if err != nil {
+			return nil, 0, err
+		}
+		cost += c
+		takes = append(takes, take)
+		if i.TrackSerial {
+			st, err := h.takeSerials(tx, cafeID, orderID, id, need[id])
 			if err != nil {
-				return nil, err
+				return nil, 0, err
 			}
-			takes = append(takes, take)
+			takes = append(takes, st)
 		}
 	}
 	return func() error {
@@ -218,7 +241,7 @@ func (h H) ingredientSale(tx *firestore.Transaction, cafeID, orderID string, sol
 			}
 		}
 		return nil
-	}, nil
+	}, cost, nil
 }
 
 // recipeCosts menimpa harga modal manual dengan hitungan dari resep.

@@ -172,7 +172,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		order.Promo = name
+		order.Promo, order.PromoOff = name, off
 		discount := in.Discount + off + rewardOff + in.Redeem*pointValue
 		if discount >= order.Total {
 			return errors.New("diskon melebihi total")
@@ -205,11 +205,12 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			order.PaidBy = middleware.User(c).UID
 			tableStatus = "terisi"
 		}
-		sale, err := h.stockSale(tx, cafeID, ref.ID, order.Items, true)
+		sale, fifo, err := h.stockSaleCost(tx, cafeID, ref.ID, order.Items, true)
 		if err != nil {
 			return err
 		}
 		if order.PaymentStatus == "paid" {
+			order.FifoCost = fifo
 			if award != nil {
 				pts, err := award(order.Total)
 				if err != nil {

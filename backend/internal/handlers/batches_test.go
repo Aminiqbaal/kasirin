@@ -13,7 +13,7 @@ func TestPlanFIFO(t *testing.T) {
 		{ID: "cepat", Qty: 50, ReceivedAt: d(5), Expiry: "2027-01-01"},
 	}
 	got := planFIFO(list, 120)
-	if len(got) != 2 || got[0] != (cut{"cepat", 0}) || got[1] != (cut{"lambat", 30}) {
+	if len(got) != 2 || got[0].ID != "cepat" || got[0].Left != 0 || got[1].ID != "lambat" || got[1].Left != 30 {
 		t.Fatalf("urutan pakai salah: %v", got)
 	}
 	if len(planFIFO(list, 0)) != 0 {

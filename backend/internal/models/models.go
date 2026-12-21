@@ -181,6 +181,8 @@ type Order struct {
 	ChannelRef    string      `firestore:"channel_ref" json:"channel_ref"`
 	Commission    int64       `firestore:"commission" json:"commission"`
 	Promo         string      `firestore:"promo" json:"promo"`
+	PromoOff int64 `firestore:"promo_off" json:"promo_off"`
+	FifoCost int64 `firestore:"fifo_cost" json:"fifo_cost"` // biaya bahan baku menurut batch FIFO saat pesanan dibayar
 	Payments []Payment `firestore:"payments" json:"payments"`
 	Credit int64 `firestore:"credit" json:"credit"`
 	Points int64 `firestore:"points_earned" json:"points_earned"`

@@ -65,6 +65,7 @@ func (h H) journalData(c *gin.Context, cafeID string) ([]journal, error) {
 	}
 	orders, entries, buys, manual := get(models.ColOrders), get(colFinance), get(colPO), get(colJournals)
 	costs, cerr := h.costMap(c, cafeID)
+	recipe, bundle, _ := h.cogsSets(c, cafeID)
 	if orders.err != nil || entries.err != nil || buys.err != nil || manual.err != nil || cerr != nil {
 		return nil, errors.New("gagal menyusun pembukuan")
 	}
@@ -102,10 +103,7 @@ func (h H) journalData(c *gin.Context, cafeID string) ([]journal, error) {
 			add(at, note, money, "401", net-tax)
 		}
 		add(at, note+" (komisi)", "602", "401", o.Commission)
-		var cost int64
-		for _, it := range o.Items {
-			cost += costs[it.MenuID] * int64(it.Qty)
-		}
+		cost := orderCOGS(o, costs, recipe, bundle)
 		add(at, "HPP "+o.ID, "501", "120", cost)
 	}
 	for _, e := range decode[entry](entries.docs) {

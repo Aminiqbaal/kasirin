@@ -50,6 +50,7 @@ func (h H) Dashboard(c *gin.Context) {
 	menus, e3 := db.Collection(models.ColMenus).Where("cafe_id", "==", u.CafeID).Documents(c).GetAll()
 	people, e4 := db.Collection(colCustomers).Where("cafe_id", "==", u.CafeID).Documents(c).GetAll()
 	costs, e5 := h.costMap(c, u.CafeID)
+	recipe, bundle, _ := h.cogsSets(c, u.CafeID)
 	materials, _, e6 := h.kitchenData(c, u.CafeID)
 	cafes, e7 := h.ownedCafes(c, u.UID)
 	for _, err := range []error{e1, e2, e3, e4, e5, e6, e7} {
@@ -91,8 +92,8 @@ func (h H) Dashboard(c *gin.Context) {
 		}
 		for _, it := range o.Items {
 			items[it.Name] += int64(it.Qty)
-			cogs += costs[it.MenuID] * int64(it.Qty)
 		}
+		cogs += orderCOGS(o, costs, recipe, bundle)
 		recent = append(recent, o)
 	}
 	sort.Slice(recent, func(i, j int) bool { return recent[i].PaidAt.After(*recent[j].PaidAt) })
