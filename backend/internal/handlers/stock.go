@@ -56,7 +56,7 @@ func (h H) stockSale(tx *firestore.Transaction, cafeID, orderID string, items []
 func (h H) stockSaleCost(tx *firestore.Transaction, cafeID, orderID string, items []models.OrderItem, strict bool) (func() error, int64, error) {
 	qty := map[string]int{}
 	for _, it := range items {
-		qty[it.MenuID] += it.Qty
+		qty[it.MenuID] += baseQty(it)
 	}
 	_ = h.expandBundles(tx, qty)
 	var writes []func() error

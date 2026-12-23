@@ -72,6 +72,14 @@ func (h H) checkExtras(c *gin.Context, cafeID, selfID string, m models.Menu) err
 			return errors.New("nama varian (maks. 30 huruf) atau selisih harganya tidak valid")
 		}
 	}
+	if len(m.Units) > 6 {
+		return errors.New("maksimal 6 satuan jual")
+	}
+	for _, u := range m.Units {
+		if u.Name == "" || len([]rune(u.Name)) > 20 || u.Factor < 2 || u.Factor > 10000 || u.Price < 0 {
+			return errors.New("satuan jual: nama maks. 20 huruf, faktor 2-10000, harga tidak boleh negatif")
+		}
+	}
 	if len(m.Bundle) == 0 {
 		return nil
 	}
@@ -90,4 +98,27 @@ func (h H) checkExtras(c *gin.Context, cafeID, selfID string, m models.Menu) err
 		}
 	}
 	return nil
+}
+
+// applyUnit memilih satuan jual: harga = harga satuan (atau harga dasar x faktor) ditambah selisih varian,
+// dan jumlah dasar = jumlah x faktor untuk pemotongan stok. Daftar harga khusus tidak berlaku untuk satuan jual.
+func applyUnit(m models.Menu, unit string, picked int64, qty int) (price int64, baseQty int, err error) {
+	for _, u := range m.Units {
+		if u.Name == unit {
+			p := u.Price
+			if p == 0 {
+				p = m.Price * int64(u.Factor)
+			}
+			return p + (picked - m.Price), qty * u.Factor, nil
+		}
+	}
+	return 0, 0, errors.New("satuan " + unit + " tidak tersedia untuk " + m.Name)
+}
+
+// baseQty: jumlah dalam satuan dasar (dipakai stok dan HPP).
+func baseQty(it models.OrderItem) int {
+	if it.BaseQty != 0 {
+		return it.BaseQty
+	}
+	return it.Qty
 }

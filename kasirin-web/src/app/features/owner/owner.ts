@@ -64,6 +64,7 @@ import { AuthService } from '../../core/services/auth.service';
               <textarea rows="2" maxlength="200" [value]="m.description || ''" placeholder="Deskripsi" aria-label="Deskripsi" (change)="setDescription(m, $any($event.target).value)"></textarea>
               <input [value]="m.category || ''" (change)="setLabel(m, 'category', $any($event.target).value)" placeholder="Kategori" aria-label="Kategori" />
               <input [value]="m.subcategory || ''" (change)="setLabel(m, 'subcategory', $any($event.target).value)" placeholder="Subkategori" aria-label="Subkategori" />
+              <input [value]="unitText(m)" (change)="setUnits(m, $any($event.target).value)" placeholder="Satuan jual: Dus:24:60000, Lusin:12" aria-label="Satuan jual" />
               <input [value]="variantText(m)" (change)="setVariants(m, $any($event.target).value)" placeholder="Varian: Large:5000, Small:-2000" aria-label="Varian" />
               <input [value]="bundleText(m)" (change)="setBundle(m, $any($event.target).value)" placeholder="Isi paket: Kopi Susu x2, Roti Bakar x1" aria-label="Isi paket" />
               <input [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
@@ -184,6 +185,16 @@ export class Owner implements OnInit, OnDestroy {
   setDescription(m: MenuItem, description: string) { this.send('put', `menus/${m.id}`, { ...m, description: description.trim() }); }
 
   setLabel(m: MenuItem, field: 'category' | 'subcategory', value: string) { this.send('put', `menus/${m.id}`, { ...m, [field]: value.trim() }); }
+
+  unitText = (m: MenuItem) => (m.units ?? []).map((u) => `${u.name}:${u.factor}${u.price ? ':' + u.price : ''}`).join(', ');
+
+  setUnits(m: MenuItem, text: string) {
+    const units = text.split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
+      const [name, factor, price] = p.split(':');
+      return { name: name.trim(), factor: Math.round(Number(factor) || 0), price: Math.round(Number(price) || 0) };
+    });
+    this.send('put', `menus/${m.id}`, { ...m, units });
+  }
 
   variantText = (m: MenuItem) => (m.variants ?? []).map((v) => `${v.name}:${v.price_delta}`).join(', ');
 

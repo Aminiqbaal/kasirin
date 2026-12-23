@@ -5,6 +5,7 @@ const TYPES: [string, string, string][] = [
   ['penjualan', 'Penjualan', 'Transaksi dan rincian item (butuh rentang tanggal)'],
   ['jurnal', 'Jurnal dan neraca saldo', 'Jurnal akuntansi dalam rentang tanggal'],
   ['stok', 'Stok', 'Bahan, batch kedaluwarsa, dan menu'],
+  ['stok-gabungan', 'Stok gabungan semua cafe', 'Bahan semua cafe milik Anda, per cafe'],
   ['pelanggan', 'Pelanggan', 'Daftar member, tingkat, poin, dan piutang'],
 ];
 

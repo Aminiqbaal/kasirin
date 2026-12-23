@@ -85,7 +85,7 @@ func (h H) VoidOrder(c *gin.Context) {
 		if o.PaymentStatus == "paid" {
 			back := append([]models.OrderItem{}, o.Items...)
 			for i := range back {
-				back[i].Qty = -back[i].Qty
+				back[i].Qty, back[i].BaseQty = -back[i].Qty, -back[i].BaseQty
 			}
 			if restore, err = h.stockSale(tx, u.CafeID, "batal "+ref.ID, back, false); err != nil {
 				return err

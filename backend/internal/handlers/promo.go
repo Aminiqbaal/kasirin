@@ -127,6 +127,7 @@ func (h H) Quote(c *gin.Context) {
 			Variant string `json:"variant" binding:"max=30"`
 			Price int64 `json:"price" binding:"min=0,max=100000000"`
 			DiscountPct int `json:"discount_pct" binding:"min=0,max=100"`
+			Unit string `json:"unit" binding:"max=20"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -156,7 +157,15 @@ func (h H) Quote(c *gin.Context) {
 			fail(c, http.StatusBadRequest, verr.Error())
 			return
 		}
-		price = applyPrice(prices, it.MenuID, m.Price, price)
+		if it.Unit != "" {
+			var uerr error
+			if price, _, uerr = applyUnit(m, it.Unit, price, it.Qty); uerr != nil {
+				fail(c, http.StatusBadRequest, uerr.Error())
+				return
+			}
+		} else {
+			price = applyPrice(prices, it.MenuID, m.Price, price)
+		}
 		if it.Price > 0 {
 			if denied(c, "harga") {
 				fail(c, http.StatusForbidden, "Anda tidak diizinkan mengubah harga")

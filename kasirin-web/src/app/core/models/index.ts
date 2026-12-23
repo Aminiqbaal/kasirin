@@ -97,6 +97,7 @@ export interface MenuItem {
   min_stock?: number;
   unit?: string;
   sku?: string;
+  units?: { name: string; factor: number; price: number }[];
   subcategory?: string;
   track_serial?: boolean;
   description?: string;

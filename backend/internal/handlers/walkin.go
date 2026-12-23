@@ -39,6 +39,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			Serials []string `json:"serials" binding:"max=100,dive,max=40"`
 			Price int64 `json:"price" binding:"min=0,max=100000000"`
 			DiscountPct int `json:"discount_pct" binding:"min=0,max=100"`
+			Unit string `json:"unit" binding:"max=20"`
 		} `json:"items" binding:"required,min=1,max=50,dive"`
 	}
 	if c.ShouldBindJSON(&in) != nil {
@@ -122,7 +123,15 @@ func (h H) CreateWalkIn(c *gin.Context) {
 			} else if len(it.Serials) > 0 {
 				return errors.New(m.Name + " tidak memakai nomor seri")
 			}
-			price = applyPrice(prices, it.MenuID, m.Price, price)
+			baseQ := 0
+			if it.Unit != "" {
+				var uerr error
+				if price, baseQ, uerr = applyUnit(m, it.Unit, price, it.Qty); uerr != nil {
+					return uerr
+				}
+			} else {
+				price = applyPrice(prices, it.MenuID, m.Price, price)
+			}
 			listPrice := int64(0)
 			if it.Price > 0 {
 				if denied(c, "harga") {
@@ -138,7 +147,7 @@ func (h H) CreateWalkIn(c *gin.Context) {
 				disc = lineDiscount(price, it.Qty, it.DiscountPct)
 			}
 			order.Items = append(order.Items, models.OrderItem{MenuID: it.MenuID, Name: label, Price: price, Qty: it.Qty, Note: it.Note,
-				Serials: it.Serials, ListPrice: listPrice, Discount: disc})
+				Serials: it.Serials, ListPrice: listPrice, Discount: disc, Unit: it.Unit, BaseQty: baseQ})
 			order.Total += price*int64(it.Qty) - disc
 		}
 		if in.Redeem > 0 && (in.Phone == "" || in.Method == "qris") {

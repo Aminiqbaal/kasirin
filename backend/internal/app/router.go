@@ -52,6 +52,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 		h.CreateOrder,
 	)
 
+	api.GET("/cron/reports", h.CronReports)
 	v1 := api.Group("/v1", mw.RateLimit(60, time.Minute))
 	v1.GET("/menus", h.APIKeyAuth("menus"), h.V1Menus)
 	v1.GET("/orders", h.APIKeyAuth("orders"), h.V1Orders)
@@ -184,6 +185,15 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.PUT("/staff/:uid/outlets", h.AssignOutlets)
 	owner.GET("/security", h.Security)
 	owner.PUT("/security", h.SaveSecurity)
+	owner.GET("/quotes", h.Quotes)
+	owner.POST("/quotes", h.CreateQuote)
+	owner.POST("/quotes/:id/po", h.QuoteToPO)
+	owner.DELETE("/quotes/:id", h.DeleteQuote)
+	owner.GET("/stock-all", h.StockAll)
+	owner.GET("/report-schedules", h.Schedules)
+	owner.POST("/report-schedules", h.CreateSchedule)
+	owner.POST("/report-schedules/:id/:action", h.ChangeSchedule)
+	owner.DELETE("/report-schedules/:id", h.ChangeSchedule)
 	owner.GET("/costs", h.ListCosts)
 	owner.PUT("/costs/:id", h.SaveCost)
 	owner.GET("/finance", h.CashFlow)

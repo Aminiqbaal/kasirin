@@ -151,6 +151,7 @@ type Menu struct {
 	SKU        string `firestore:"sku" json:"sku"`
 	Variants []Variant `firestore:"variants" json:"variants"`
 	Subcategory string `firestore:"subcategory" json:"subcategory"`
+	Units []SaleUnit `firestore:"units" json:"units"`
 	TrackSerial bool `firestore:"track_serial" json:"track_serial"`
 	ReorderPoint int `firestore:"reorder_point" json:"reorder_point"`
 	MaxStock int `firestore:"max_stock" json:"max_stock"`
@@ -166,6 +167,8 @@ type OrderItem struct {
 	Serials []string `firestore:"serials" json:"serials"`
 	ListPrice int64 `firestore:"list_price" json:"list_price"` // harga sebelum diubah kasir, 0 bila tidak diubah
 	Discount int64 `firestore:"discount" json:"discount"` // potongan baris ini (Rp)
+	Unit string `firestore:"unit" json:"unit"` // satuan jual yang dipilih, kosong = satuan dasar
+	BaseQty int `firestore:"base_qty" json:"base_qty"` // jumlah dalam satuan dasar bila memakai satuan jual
 }
 
 // orders/{id}
@@ -221,4 +224,11 @@ type BundleItem struct {
 type Payment struct {
 	Method string `firestore:"method" json:"method" binding:"oneof=tunai debit qris hutang"`
 	Amount int64  `firestore:"amount" json:"amount"`
+}
+
+// SaleUnit: satuan jual alternatif (mis. Dus = 24 satuan dasar). Price 0 berarti harga dasar x faktor.
+type SaleUnit struct {
+	Name   string `firestore:"name" json:"name"`
+	Factor int    `firestore:"factor" json:"factor"`
+	Price  int64  `firestore:"price" json:"price"`
 }

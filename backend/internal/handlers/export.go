@@ -112,6 +112,23 @@ func (h H) Export(c *gin.Context) {
 			mn = append(mn, []any{m.Name, strings.TrimSpace(m.Category + " / " + m.Subcategory), m.Price, track, m.Stock, m.MinStock, m.MaxStock})
 		}
 		sheets = []sheet{{Name: "Bahan", Rows: bahan}, {Name: "Batch", Rows: bt}, {Name: "Menu", Rows: mn}}
+	case "stok-gabungan":
+		rows, err := h.stockAllData(c, u.UID)
+		if err != nil {
+			fail(c, http.StatusInternalServerError, "gagal menyusun stok gabungan")
+			return
+		}
+		sh := [][]any{{"Bahan", "Satuan", "Total", "Nilai", "Cafe", "Dapur", "Gudang", "Nilai cafe"}}
+		for _, r := range rows {
+			for i, cell := range r.Cells {
+				if i == 0 {
+					sh = append(sh, []any{r.Name, r.Unit, r.Total, r.Value, cell.Cafe, cell.Kitchen, cell.Warehouse, cell.Value})
+				} else {
+					sh = append(sh, []any{"", "", "", "", cell.Cafe, cell.Kitchen, cell.Warehouse, cell.Value})
+				}
+			}
+		}
+		sheets = []sheet{{Name: "Stok gabungan", Rows: sh}}
 	case "pelanggan":
 		docs, err := db.Collection(colCustomers).Where("cafe_id", "==", u.CafeID).Documents(c).GetAll()
 		if err != nil {

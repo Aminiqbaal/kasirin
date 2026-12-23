@@ -15,7 +15,7 @@ func itemCosts(o models.Order, costs map[string]int64, recipe, bundle map[string
 	var ws []int
 	var sum int64
 	for i, it := range o.Items {
-		direct := costs[it.MenuID] * int64(it.Qty)
+		direct := costs[it.MenuID] * int64(baseQty(it))
 		if o.FifoCost > 0 && (recipe[it.MenuID] || bundle[it.MenuID]) {
 			weights[i], ws = direct, append(ws, i)
 			sum += direct
