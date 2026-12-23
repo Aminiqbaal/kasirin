@@ -51,7 +51,7 @@ func (h H) Roles(c *gin.Context) {
 	staff := []gin.H{}
 	for _, u := range decode[models.User](us) {
 		if u.Role == models.RoleKasir {
-			staff = append(staff, gin.H{"uid": u.UID, "name": u.Name, "role_id": u.RoleID})
+			staff = append(staff, gin.H{"uid": u.UID, "name": u.Name, "role_id": u.RoleID, "cafe_ids": u.CafeIDs})
 		}
 	}
 	roles := decode[roleDef](rs)

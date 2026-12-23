@@ -74,7 +74,7 @@ export class Insights implements OnInit {
     const d = this.data();
     if (!d) return [];
     return [
-      { title: 'Produk dan margin', rows: d.products.map((p) => [`${p.name} · ${p.qty}×`, `${this.rp(p.revenue)} · ${this.margin(p)}`]) },
+      { title: 'Produk dan margin (HPP FIFO untuk pesanan baru)', rows: d.products.map((p) => [`${p.name} · ${p.qty}×`, `${this.rp(p.revenue)} · ${this.margin(p)}`]) },
       { title: 'Kategori', rows: d.categories.map((p) => [`${p.name} · ${p.qty}×`, `${this.rp(p.revenue)} · ${this.margin(p)}`]) },
       { title: 'Produk lambat laku (< 3 terjual)', rows: d.slow.map((p) => [p.name, `${p.qty}×`]) },
       { title: 'Kinerja karyawan', rows: d.staff.map((p) => [`${p.name || '(tanpa nama)'} · ${p.qty} transaksi`, this.rp(p.revenue)]) },

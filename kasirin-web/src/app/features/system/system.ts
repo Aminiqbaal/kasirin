@@ -3,7 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 interface Role { id: string; name: string; permissions: string[]; menus: string[] }
-interface Staff { uid: string; name: string; role_id: string }
+interface Staff { uid: string; name: string; role_id: string; cafe_ids?: string[] }
 
 const PERMS: [string, string][] = [['diskon', 'Memberi diskon'], ['harga', 'Ubah harga manual'], ['keuangan', 'Catat pemasukan/pengeluaran'], ['pindah', 'Pindah meja'], ['batal', 'Void dan refund']];
 const MENUS: [string, string][] = [['pos', 'POS'], ['riwayat', 'Riwayat & refund'], ['shift', 'Shift & kas'], ['piutang', 'Piutang'], ['dapur', 'Layar dapur'], ['absensi', 'Absensi'], ['sdm', 'Cuti & slip gaji'], ['permintaan', 'Minta beli']];
@@ -58,6 +58,19 @@ const DIRECTORY: [string, [string, string][]][] = [
         </div>
       }
 
+      @if (tab() === 'outlet') {
+        <div class="card space-y-2 p-4">
+          <h2 class="!mt-0 font-bold">Outlet yang boleh dipilih kasir</h2>
+          <p class="text-sm text-slate-500">Kasir selalu bisa memakai outlet tempatnya sekarang. Centang outlet lain agar ia bisa berpindah sendiri (shift harus ditutup dulu). Izin dan menu kasir tetap mengikuti pengaturan saat ini. Hanya kasir yang sedang bertugas di outlet yang Anda kelola yang tampil di sini.</p>
+          @for (s of staff(); track s.uid) {
+            <div class="border-b py-2"><b>{{ s.name }}</b>
+              <div class="flex flex-wrap gap-3">
+                @for (c of cafes(); track c.id) { <label class="flex gap-2 text-sm"><input type="checkbox" [checked]="s.cafe_ids?.includes(c.id)" (change)="toggleOutlet(s, c.id, $any($event.target).checked)" /> {{ c.name }}</label> }
+              </div></div>
+          } @empty { <p class="text-sm">Belum ada kasir.</p> }
+        </div>
+      }
+
       @if (tab() === 'notif') {
         <div class="card space-y-2 p-4">
           <h2 class="!mt-0 font-bold">Pemberitahuan yang ingin saya terima</h2>
@@ -90,7 +103,7 @@ const DIRECTORY: [string, [string, string][]][] = [
 })
 export class SystemHub implements OnInit {
   private http = inject(HttpClient);
-  tabs: [string, string][] = [['peran', 'Peran & hak akses'], ['notif', 'Notifikasi'], ['aman', 'Keamanan'], ['pusat', 'Semua pengaturan']];
+  tabs: [string, string][] = [['peran', 'Peran & hak akses'], ['notif', 'Notifikasi'], ['outlet', 'Outlet kasir'], ['aman', 'Keamanan'], ['pusat', 'Semua pengaturan']];
   perms = PERMS;
   menus = MENUS;
   directory = DIRECTORY;
@@ -100,10 +113,12 @@ export class SystemHub implements OnInit {
   kinds = signal<[string, string][]>([]);
   muted = signal<string[]>([]);
   minPassword = signal(6);
+  cafes = signal<{ id: string; name: string }[]>([]);
   message = signal('');
 
   ngOnInit() {
     this.loadRoles();
+    this.http.get<{ current: string; branches: { id: string; name: string }[] }>('/api/billing/branches').subscribe({ next: (r) => this.cafes.set(r.branches.filter((b) => b.id !== r.current)) });
     this.http.get<{ muted: string[]; kinds: [string, string][] }>('/api/pos/notif-prefs').subscribe({ next: (d) => { this.muted.set(d.muted); this.kinds.set(d.kinds); } });
     this.http.get<{ min_password: number }>('/api/owner/security').subscribe({ next: (d) => this.minPassword.set(d.min_password) });
   }
@@ -131,6 +146,11 @@ export class SystemHub implements OnInit {
 
   assign(uid: string, role_id: string) {
     this.http.put(`/api/owner/staff/${uid}/role`, { role_id }).subscribe({ next: () => { this.message.set('Peran ditetapkan.'); this.loadRoles(); }, error: this.onError });
+  }
+
+  toggleOutlet(s: Staff, id: string, on: boolean) {
+    const list = on ? [...(s.cafe_ids ?? []), id] : (s.cafe_ids ?? []).filter((x) => x !== id);
+    this.http.put(`/api/owner/staff/${s.uid}/outlets`, { cafe_ids: list }).subscribe({ next: () => { this.message.set('Outlet kasir diperbarui.'); this.loadRoles(); }, error: this.onError });
   }
 
   saveNotif() {

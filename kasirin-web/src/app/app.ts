@@ -15,8 +15,9 @@ type Group = { title: string; links: [string, string][] };
   selector: 'app-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
-    <div class="h-1 bg-gradient-to-r from-royal via-teal-brand to-accent" [class.animate-pulse]="navigating() || pending()"></div>
-    <header class="flex items-center gap-3 bg-white px-4 py-2 shadow-sm">
+    <div class="flex h-dvh flex-col">
+    <div class="h-1 shrink-0 bg-gradient-to-r from-royal via-teal-brand to-accent" [class.animate-pulse]="navigating() || pending()"></div>
+    <header class="flex shrink-0 items-center gap-3 bg-white px-4 py-2 shadow-sm">
       @if (role() === 'owner' && inApp()) {
         <button class="size-10 border text-xl" aria-label="Tampilkan atau sembunyikan menu" [attr.aria-expanded]="open()" (click)="toggle()">☰</button>
       }
@@ -42,10 +43,10 @@ type Group = { title: string; links: [string, string][] };
         <span class="size-4 animate-spin rounded-full border-2 !border-white !border-t-transparent"></span> Memuat...
       </div>
     }
-    <div class="md:flex">
+    <div class="flex min-h-0 flex-1 flex-col md:flex-row">
       @if (role() === 'owner' && inApp() && open()) {
-        <aside class="shrink-0 bg-gradient-to-b from-navy to-royal p-3 text-white md:min-h-screen md:w-60">
-          <nav aria-label="Menu Owner" class="space-y-1 md:sticky md:top-3">
+        <aside class="shrink-0 bg-gradient-to-b from-navy to-royal max-h-52 overflow-y-auto p-3 text-white md:max-h-none md:w-60">
+          <nav aria-label="Menu Owner" class="space-y-1">
             @for (g of groups; track g.title) {
               @if (g.links.length === 1) {
                 <a class="block rounded-xl px-4 py-2 font-semibold hover:bg-white/15" [routerLink]="g.links[0][0]" routerLinkActive="bg-white !text-navy">{{ g.title }}</a>
@@ -63,9 +64,10 @@ type Group = { title: string; links: [string, string][] };
           </nav>
         </aside>
       }
-      <div class="min-w-0 flex-1" [class.wide]="role() && inApp()"><router-outlet /></div>
+      <div class="min-h-0 min-w-0 flex-1 overflow-y-auto" [class.wide]="role() && inApp()"><router-outlet /></div>
     </div>
-    <footer class="p-4 text-center text-xs tracking-widest text-slate-500">POS SYSTEM BY SITUDIO</footer>`,
+    <footer class="shrink-0 p-2 text-center text-xs tracking-widest text-slate-500">POS SYSTEM BY SITUDIO</footer>
+    </div>`,
 })
 export class App {
   private router = inject(Router);
@@ -79,15 +81,18 @@ export class App {
   navigating = signal(true);
   open = signal(saved());
   groups: Group[] = [
-    { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard'], ['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel'], ['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
-    { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan'], ['/kasir/dapur', 'Layar dapur']] },
+    { title: '1. Dashboard', links: [['/owner/dashboard', 'Dashboard']] },
+    { title: '2. POS & Kasir', links: [['/kasir/dashboard', 'Meja & pesanan aktif'], ['/kasir/pos', 'Pesanan baru (POS)'], ['/kasir/riwayat', 'Riwayat & refund'], ['/kasir/shift', 'Shift & kas'], ['/kasir/piutang', 'Piutang pelanggan']] },
     { title: '3. Master Data', links: [['/owner/manage', 'Menu, meja & kasir'], ['/owner/prices', 'Daftar harga']] },
     { title: '4. Inventory', links: [['/owner/stock', 'Stok menu'], ['/owner/ingredients', 'Bahan & resep'], ['/owner/reorder', 'Stok maks & pesan ulang'], ['/owner/serials', 'Nomor seri'], ['/owner/batches', 'Batch & kedaluwarsa'], ['/owner/opname', 'Opname & transfer']] },
     { title: '5. Pembelian', links: [['/kasir/permintaan', 'Permintaan pembelian'], ['/owner/purchasing', 'PO, retur & hutang']] },
-    { title: '6. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward'], ['/owner/campaigns', 'Analitik kampanye']] },
-    { title: '7. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/hr', 'Karyawan & kinerja'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
-    { title: '8. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
-    { title: '9. Setting', links: [['/owner/sistem', 'Pusat sistem'], ['/owner/settings', 'Pengaturan toko'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit & login'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/devices', 'Perangkat'], ['/owner/monitor', 'Monitoring']] },
+    { title: '6. Keuangan & Akuntansi', links: [['/owner/finance', 'Keuangan'], ['/owner/books', 'Akuntansi'], ['/owner/closing', 'Tutup periode & bank']] },
+    { title: '7. CRM & Marketing', links: [['/owner/customers', 'Pelanggan'], ['/owner/promos', 'Promo & voucher'], ['/owner/loyalty', 'Tier & reward'], ['/owner/campaigns', 'Analitik kampanye']] },
+    { title: '8. SDM', links: [['/kasir/absensi', 'Absensi'], ['/kasir/sdm', 'Cuti & slip gaji'], ['/owner/hr', 'Karyawan & kinerja'], ['/owner/schedule', 'Jadwal shift'], ['/owner/payroll', 'Penggajian']] },
+    { title: '9. Cabang & Gudang', links: [['/owner/cafes', 'Cafe saya'], ['/owner/warehouses', 'Gudang']] },
+    { title: '10. Online Order', links: [['/kasir/dapur', 'Layar dapur']] },
+    { title: '11. Analitik', links: [['/owner/insights', 'Analitik bisnis'], ['/owner/reports', 'Laporan penjualan'], ['/owner/export', 'Ekspor Excel']] },
+    { title: '12. Sistem', links: [['/owner/sistem', 'Pusat sistem'], ['/owner/settings', 'Pengaturan toko'], ['/owner/subscription', 'Langganan'], ['/owner/audit', 'Audit & login'], ['/owner/integrations', 'Integrasi & backup'], ['/owner/devices', 'Perangkat'], ['/owner/monitor', 'Monitoring']] },
   ];
   url = signal('');
   isOpen = (g: Group) => g.links.some((l) => this.url().startsWith(l[0]));

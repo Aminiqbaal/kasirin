@@ -118,6 +118,7 @@ type User struct {
 	Role      Role      `firestore:"role" json:"role"`
 	Denied    []string  `firestore:"denied" json:"denied"`
 	RoleID    string    `firestore:"role_id" json:"role_id"`
+	CafeIDs   []string  `firestore:"cafe_ids" json:"cafe_ids"` // outlet tambahan yang boleh dipilih kasir
 	Menus     []string  `firestore:"menus" json:"menus"`
 	CafeID    string    `firestore:"cafe_id" json:"cafe_id"` // kosong untuk superadmin
 	Active    bool      `firestore:"active" json:"active"`
@@ -149,6 +150,7 @@ type Menu struct {
 	Unit       string `firestore:"unit" json:"unit"`
 	SKU        string `firestore:"sku" json:"sku"`
 	Variants []Variant `firestore:"variants" json:"variants"`
+	Subcategory string `firestore:"subcategory" json:"subcategory"`
 	TrackSerial bool `firestore:"track_serial" json:"track_serial"`
 	ReorderPoint int `firestore:"reorder_point" json:"reorder_point"`
 	MaxStock int `firestore:"max_stock" json:"max_stock"`

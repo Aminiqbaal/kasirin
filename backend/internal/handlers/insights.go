@@ -66,6 +66,7 @@ func (h H) Insights(c *gin.Context) {
 	userDocs, e3 := db.Collection(models.ColUsers).Where("cafe_id", "==", u.CafeID).Documents(c).GetAll()
 	peopleDocs, e4 := db.Collection(colCustomers).Where("cafe_id", "==", u.CafeID).Documents(c).GetAll()
 	costs, e5 := h.costMap(c, u.CafeID)
+	recipe, bundle, _ := h.cogsSets(c, u.CafeID)
 	materials, _, e6 := h.kitchenData(c, u.CafeID)
 	for _, err := range []error{e1, e2, e3, e4, e5, e6} {
 		if err != nil {
@@ -110,8 +111,9 @@ func (h H) Insights(c *gin.Context) {
 			series[i] += o.Total
 		}
 		bump(staff, names[o.PaidBy], 1, o.Total, 0)
-		for _, it := range o.Items {
-			rev, cost := it.Price*int64(it.Qty)-it.Discount, costs[it.MenuID]*int64(it.Qty)
+		perItem := itemCosts(o, costs, recipe, bundle) // HPP FIFO bila tercatat
+		for i, it := range o.Items {
+			rev, cost := it.Price*int64(it.Qty)-it.Discount, perItem[i]
 			cogs += cost
 			bump(products, it.Name, int64(it.Qty), rev, cost)
 			cat := menus[it.MenuID].Category

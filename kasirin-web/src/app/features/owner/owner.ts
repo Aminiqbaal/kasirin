@@ -46,6 +46,7 @@ import { AuthService } from '../../core/services/auth.service';
         <form [formGroup]="menu" (ngSubmit)="addMenu()" class="grid gap-2 sm:grid-cols-2">
           <input formControlName="name" placeholder="Nama menu" />
           <input formControlName="category" placeholder="Kategori" />
+          <input formControlName="subcategory" placeholder="Subkategori (opsional)" />
           <input type="number" formControlName="price" placeholder="Harga" />
           <input formControlName="sku" placeholder="Kode/barcode" />
           <textarea class="sm:col-span-2" formControlName="description" maxlength="200" placeholder="Deskripsi menu (maks. 200 huruf)"></textarea>
@@ -61,6 +62,8 @@ import { AuthService } from '../../core/services/auth.service';
             <div class="min-w-0 grow space-y-2">
               <p class="font-bold">{{ m.name }} · Rp{{ m.price.toLocaleString('id-ID') }}</p>
               <textarea rows="2" maxlength="200" [value]="m.description || ''" placeholder="Deskripsi" aria-label="Deskripsi" (change)="setDescription(m, $any($event.target).value)"></textarea>
+              <input [value]="m.category || ''" (change)="setLabel(m, 'category', $any($event.target).value)" placeholder="Kategori" aria-label="Kategori" />
+              <input [value]="m.subcategory || ''" (change)="setLabel(m, 'subcategory', $any($event.target).value)" placeholder="Subkategori" aria-label="Subkategori" />
               <input [value]="variantText(m)" (change)="setVariants(m, $any($event.target).value)" placeholder="Varian: Large:5000, Small:-2000" aria-label="Varian" />
               <input [value]="bundleText(m)" (change)="setBundle(m, $any($event.target).value)" placeholder="Isi paket: Kopi Susu x2, Roti Bakar x1" aria-label="Isi paket" />
               <input [value]="m.sku || ''" (change)="setSku(m, $any($event.target).value)" placeholder="Kode" aria-label="Kode barang" />
@@ -127,7 +130,7 @@ export class Owner implements OnInit, OnDestroy {
     name: ['', Validators.required], address: [''], receipt_footer: [''], qris_payload: [''], tax_percent: [0], service_percent: [0],
     bank: this.fb.group({ bank_name: [''], account_number: [''], account_name: [''] }),
   });
-  menu = this.fb.group({ name: ['', Validators.required], category: [''], sku: [''], description: [''], price: [0, Validators.min(1)] });
+  menu = this.fb.group({ name: ['', Validators.required], category: [''], subcategory: [''], sku: [''], description: [''], price: [0, Validators.min(1)] });
   kasir = this.fb.group({
     name: ['', Validators.required], email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
@@ -179,6 +182,8 @@ export class Owner implements OnInit, OnDestroy {
   }
 
   setDescription(m: MenuItem, description: string) { this.send('put', `menus/${m.id}`, { ...m, description: description.trim() }); }
+
+  setLabel(m: MenuItem, field: 'category' | 'subcategory', value: string) { this.send('put', `menus/${m.id}`, { ...m, [field]: value.trim() }); }
 
   variantText = (m: MenuItem) => (m.variants ?? []).map((v) => `${v.name}:${v.price_delta}`).join(', ');
 

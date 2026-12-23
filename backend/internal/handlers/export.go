@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"strings"
 	"net/http"
 	"sort"
 	"time"
@@ -102,13 +103,13 @@ func (h H) Export(c *gin.Context) {
 		for _, b := range decode[stockBatch](batches) {
 			bt = append(bt, []any{b.Name, b.Qty, b.UnitCost, b.ReceivedAt.In(wibZone).Format("2006-01-02"), b.Expiry})
 		}
-		mn := [][]any{{"Menu", "Kategori", "Harga", "Dilacak", "Stok", "Minimum", "Maksimum"}}
+		mn := [][]any{{"Menu", "Kategori / subkategori", "Harga", "Dilacak", "Stok", "Minimum", "Maksimum"}}
 		for _, m := range decode[models.Menu](menus) {
 			track := "tidak"
 			if m.TrackStock {
 				track = "ya"
 			}
-			mn = append(mn, []any{m.Name, m.Category, m.Price, track, m.Stock, m.MinStock, m.MaxStock})
+			mn = append(mn, []any{m.Name, strings.TrimSpace(m.Category + " / " + m.Subcategory), m.Price, track, m.Stock, m.MinStock, m.MaxStock})
 		}
 		sheets = []sheet{{Name: "Bahan", Rows: bahan}, {Name: "Batch", Rows: bt}, {Name: "Menu", Rows: mn}}
 	case "pelanggan":

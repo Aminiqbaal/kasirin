@@ -18,10 +18,16 @@ const val = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).val
       <section>
         <a class="underline" routerLink="/kasir/dashboard">← Meja dan pesanan</a>
         <input class="my-2 w-full rounded border p-2" placeholder="Cari nama, atau scan barcode" (input)="search.set(val($event))" (keydown.enter)="scan($event)" />
-        <select class="mb-2 w-full rounded border p-2" (change)="category.set(val($event))">
+        <select class="mb-2 w-full rounded border p-2" (change)="category.set(val($event)); subcategory.set('')">
           <option value="">Semua kategori</option>
           @for (c of categories(); track c) { <option [value]="c">{{ c }}</option> }
         </select>
+        @if (subcategories().length) {
+          <select class="mb-2 w-full rounded border p-2" aria-label="Subkategori" (change)="subcategory.set(val($event))">
+            <option value="">Semua subkategori</option>
+            @for (c of subcategories(); track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        }
         <div class="grid grid-cols-2 gap-2">
           @for (m of shown(); track m.id) {
             <button class="card overflow-hidden text-left" [disabled]="!m.available" (click)="add(m.id, 1)">
@@ -176,9 +182,11 @@ export class Pos implements OnInit, OnDestroy {
   message = signal('');
   qr = signal('');
 
+  subcategory = signal('');
+  subcategories = computed(() => [...new Set(this.menus().filter((m) => !this.category() || m.category === this.category()).map((m) => m.subcategory).filter(Boolean))]);
   categories = computed(() => [...new Set(this.menus().map((m) => m.category).filter(Boolean))]);
   shown = computed(() => this.menus().filter((m) =>
-    `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category())));
+    `${m.name} ${m.sku ?? ''}`.toLowerCase().includes(this.search().toLowerCase()) && (!this.category() || m.category === this.category()) && (!this.subcategory() || m.subcategory === this.subcategory())));
   cart = computed(() => this.menus().filter((m) => this.qty()[m.id]).map((menu) => ({ menu, qty: this.qty()[menu.id] })));
   base = computed(() => Math.max(0, (this.promo().subtotal || this.cart().reduce((s, l) => s + this.lineTotal(l), 0)) - this.discount() - this.redeem() * 100 - this.promo().discount - this.rewardOff()));
   rates = signal({ service: 0, tax: 0 });

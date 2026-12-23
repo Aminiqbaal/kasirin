@@ -1,14 +1,16 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Outlets } from '../branches/outlets';
 import { Firestore, Unsubscribe, collection, doc, getDoc, onSnapshot, query, where } from '@angular/fire/firestore';
 import { CafeTable, Order, TableStatus } from '../../core/models';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, Outlets],
   template: `
     <main class="p-4">
+      <app-outlets />
       <p class="text-red-600">{{ error() }}</p>
       <button class="chip" (click)="toggleSound()">Suara pesanan baru: {{ sound() ? 'aktif' : 'mati' }}</button>
       @if (show('pos')) { <a class="mb-3 inline-block rounded bg-emerald-700 px-4 py-2 text-white" routerLink="/kasir/pos">+ Pesanan baru</a> } @if (show('shift')) { <a class="ml-3 underline" routerLink="/kasir/shift">Shift dan kas</a> } @if (show('riwayat')) { <a class="ml-3 underline" routerLink="/kasir/riwayat">Riwayat / refund</a> } @if (show('absensi')) { <a class="ml-3 underline" routerLink="/kasir/absensi">Absensi</a> } @if (show('permintaan')) { <a class="ml-3 underline" routerLink="/kasir/permintaan">Minta beli</a> } @if (show('piutang')) { <a class="ml-3 underline" routerLink="/kasir/piutang">Piutang</a> } @if (show('sdm')) { <a class="ml-3 underline" routerLink="/kasir/sdm">Cuti & slip</a> } @if (kitchen()) { @if (show('dapur')) { <a class="ml-3 underline" routerLink="/kasir/dapur">Layar dapur</a> } }

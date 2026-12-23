@@ -28,7 +28,9 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
           <input #who class="mb-2 w-full" placeholder="Nama Anda" (input)="buyer = who.value" />
           <input #hp class="mb-2 w-full" type="tel" placeholder="Nomor HP" (input)="contact = hp.value" />
         }
-        @for (m of menus(); track m.id) {
+        @for (g of groups(); track g.title) {
+          <h2 class="mt-4 mb-1 text-lg font-bold text-navy">{{ g.title }}</h2>
+        @for (m of g.items; track m.id) {
           <article class="mb-3 overflow-hidden">
             @if (m.photo_url) { <img [src]="m.photo_url" [alt]="m.name" class="h-44 w-full object-cover" /> }
             <div class="p-4">
@@ -55,6 +57,7 @@ import { MenuItem, Order, PaymentMethod } from '../../core/models';
               }
             </div>
           </article>
+        }
         }
         @if (total()) {
           <div class="card sticky bottom-3 space-y-2 p-4">
@@ -90,6 +93,14 @@ export class OrderPage implements OnInit, OnDestroy {
   qr = signal('');
   error = signal('');
   busy = signal(false);
+  groups = computed(() => {
+    const map = new Map<string, MenuItem[]>();
+    for (const m of this.menus()) {
+      const title = `${m.category || 'Lainnya'}${m.subcategory ? ' › ' + m.subcategory : ''}`;
+      map.set(title, [...(map.get(title) ?? []), m]);
+    }
+    return [...map].sort((a, b) => a[0].localeCompare(b[0])).map(([title, items]) => ({ title, items }));
+  });
   total = computed(() => this.menus().reduce((s, m) => s + (m.price + this.delta(m)) * (this.qty()[m.id] ?? 0), 0));
 
   private onError = (e: HttpErrorResponse) => { this.busy.set(false); this.error.set(e.error?.error ?? 'Gagal terhubung'); };

@@ -73,6 +73,10 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 
 	admin.POST("/branches", mw.PasswordChanged(fb), h.CreateBranch)
 
+	staff := private.Group("/staff", mw.Roles(models.RoleKasir)) // tanpa SubscriptionGuard agar kasir di outlet nonaktif tetap bisa pindah
+	staff.GET("/outlets", h.MyOutlets)
+	staff.POST("/switch", h.SwitchOutlet)
+
 	billing := private.Group("/billing", mw.Roles(models.RoleOwner))
 	billing.GET("", h.Billing)
 	billing.GET("/branches", h.Branches)
@@ -177,6 +181,7 @@ func NewRouter(cfg config.Config, fb *firebase.Client) (*gin.Engine, error) {
 	owner.DELETE("/roles/:id", h.DeleteRole)
 	owner.PUT("/staff/:uid/role", h.AssignRole)
 	owner.POST("/staff/:uid/logout", h.ForceLogout)
+	owner.PUT("/staff/:uid/outlets", h.AssignOutlets)
 	owner.GET("/security", h.Security)
 	owner.PUT("/security", h.SaveSecurity)
 	owner.GET("/costs", h.ListCosts)
